@@ -8,7 +8,7 @@ It is written in Qt 6 / C++ for Linux, and built and tested on KDE Plasma 6 (Way
 
 ## Features
 
-- **Live sensors** from `/sys` and `/proc`, as your normal user: CPU load and clocks, memory and swap, disks, network, AMD GPUs, hwmon chips (temperatures, fans, voltages), uptime and the clock. CPU package power and some board sensors need a driver or one root step (see below).
+- **Live sensors** from `/sys` and `/proc`, as your normal user: CPU load and clocks, memory and swap, disks, network, AMD GPUs, hwmon chips (temperatures, fans, voltages), uptime and the clock. CPU package power and motherboard fans and voltages need a kernel module, set up by one optional root step (see below).
 - **Home Assistant:** entities as sensors and text, live over WebSocket. Quick-action buttons call services, with an optional confirmation.
 - **The panel:** a borderless window. Drag it anywhere, and drag its corner to resize. Its position, size and always-on-top setting are remembered. It stays out of the taskbar.
 - **The tray icon:** the same menu as the panel. Pause or resume (also pauses Home Assistant), Edit profile, Show panel, Always on top, Restart position, Home Assistant settings, Start with the system, and Quit.
@@ -31,13 +31,16 @@ This builds the release, copies the program to `~/.local/bin/sensorlane`, copies
 
 `./uninstall.sh` removes those files. Your settings in `~/.config/sensorlane` stay.
 
-To read CPU package power, run this once as root. It adds a udev rule that makes RAPL's energy counter readable, and it stays after reboots. Nothing else runs as root.
+The root step is optional, and it is run once, as root, from the project folder:
 
 ```
-sudo sh scripts/root/install-root-sensors.sh
+sudo sh scripts/root/install-root-sensors.sh                    # CPU package power (RAPL)
+sudo sh scripts/root/install-root-sensors.sh --board nct6775    # the motherboard's fans and voltages too
 ```
 
-NVMe life remaining is read through UDisks, which needs no root.
+It adds a udev rule that makes RAPL's energy counter readable. With `--board`, it also loads the named kernel module now and at every boot, so the motherboard sensors come back after a reboot. Nothing else runs as root. NVMe life remaining is read through UDisks, which needs no root.
+
+The board's module depends on the motherboard. Run `sudo sensors-detect` (from the `lm_sensors` package) to find it, or try `nct6775` for Nuvoton chips, then check `sensorlane --list-sensors` for fan readings.
 
 ## Build and test
 
@@ -134,7 +137,7 @@ Entity states come over Home Assistant's WebSocket (`subscribe_entities`, the sa
 
 Sensors are read from `/sys` and `/proc` with no extra packages, and only the sensors a profile uses are read. Sources: hwmon chips (temperatures, fans, voltages, power, clocks), thermal zones, CPU load and clocks, memory and swap, uptime, disks (rates, busy, usage), network (state and rates), AMD GPUs (usage and VRAM), NVMe life through UDisks, and CPU package power through RAPL (after the root step above).
 
-Not available on the test machine without a driver or root: fan speeds and voltages from the motherboard's Super I/O chip (no driver is loaded there), and SMART data.
+Motherboard fans and voltages come from the Super I/O chip, and need its kernel module (see the root step above). Without it those sensors show `--`. SMART data is not read.
 
 ## Known limits
 

@@ -8,6 +8,7 @@
 
 class QLabel;
 class QLineEdit;
+class QNetworkAccessManager;
 
 class HaSettingsDialog : public QDialog
 {
@@ -17,6 +18,11 @@ public:
 
 private:
     void save();
+    void testConnection();
+    void testToken(const QString &base, const QString &token);
+    void showResult(const QString &text, bool ok);
+
+    QNetworkAccessManager *m_network = nullptr;
 
     std::function<void()> m_onSaved;
     QLineEdit *m_url = nullptr;
