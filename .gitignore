@@ -1,0 +1,15 @@
+# Build output (out of tree: build/ holds everything qmake and make produce)
+build/
+bin/
+lib/
+Makefile
+.qmake.stash
+*.o
+*.moc
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+
+# Editor backup files
+*.bak
+*~

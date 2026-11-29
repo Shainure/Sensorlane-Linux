@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "profile_edit.h"
+
+#include <QSet>
+
+#include <algorithm>
+#include <cmath>
+
+int itemAt(const Profile &profile, const QPointF &point)
+{
+    // Items are drawn in order, so the last one that contains the point is the topmost.
+    for (int i = profile.items.size() - 1; i >= 0; --i) {
+        const Item &item = profile.items.at(i);
+        if (item.visible && item.rect.contains(point))
+            return i;
+    }
+    return -1;
+}
+
+QString uniqueItemId(const Profile &profile, const QString &base)
+{
+    QSet<QString> used;
+    for (const Item &item : profile.items)
+        used.insert(item.id);
+    if (!used.contains(base))
+        return base;
+    for (int n = 2;; ++n) {
+        const QString candidate = QStringLiteral("%1-%2").arg(base).arg(n);
+        if (!used.contains(candidate))
+            return candidate;
+    }
+}
+
+Item newItem(ItemKind kind, const QString &key, const QPointF &at)
+{
+    Item item;
+    item.kind = kind;
+    item.binding.key = key;
+    item.binding.stat = Stat::Now;
+    const QString base = itemKindToString(kind);
+    item.id = base;
+    switch (kind) {
+    case ItemKind::Text:
+        item.rect = QRectF(at.x(), at.y(), 220, 40);
+        item.text = key.isEmpty() ? QStringLiteral("Text") : QStringLiteral("{value}{unit}");
+        item.fontSize = 24;
+        break;
+    case ItemKind::Rect:
+        item.rect = QRectF(at.x(), at.y(), 120, 80);
+        item.fill = QColor(QStringLiteral("#303038"));
+        item.radius = 6;
+        break;
+    case ItemKind::Bar:
+        item.rect = QRectF(at.x(), at.y(), 240, 20);
+        item.radius = 4;
+        break;
+    case ItemKind::Gauge:
+        item.rect = QRectF(at.x(), at.y(), 140, 140);
+        break;
+    case ItemKind::Graph:
+        item.rect = QRectF(at.x(), at.y(), 260, 110);
+        item.area = true;
+        break;
+    case ItemKind::Button:
+        item.rect = QRectF(at.x(), at.y(), 160, 48);
+        item.text = QStringLiteral("Button");
+        item.fontSize = 20;
+        item.bold = true;
+        item.fill = QColor(QStringLiteral("#3a6ea5"));
+        item.color = QColor(QStringLiteral("#ffffff"));
+        item.radius = 8;
+        break;
+    }
+    return item;
+}
+
+Handle handleAt(const QRectF &rect, const QPointF &point, double tolerance)
+{
+    const bool nearLeft = std::abs(point.x() - rect.left()) <= tolerance;
+    const bool nearRight = std::abs(point.x() - rect.right()) <= tolerance;
+    const bool nearTop = std::abs(point.y() - rect.top()) <= tolerance;
+    const bool nearBottom = std::abs(point.y() - rect.bottom()) <= tolerance;
+    const bool inX = point.x() >= rect.left() - tolerance && point.x() <= rect.right() + tolerance;
+    const bool inY = point.y() >= rect.top() - tolerance && point.y() <= rect.bottom() + tolerance;
+    if (!inX || !inY)
+        return Handle::None;
+    if (nearLeft && nearTop)     return Handle::TopLeft;
+    if (nearRight && nearTop)    return Handle::TopRight;
+    if (nearLeft && nearBottom)  return Handle::BottomLeft;
+    if (nearRight && nearBottom) return Handle::BottomRight;
+    if (nearLeft)                return Handle::Left;
+    if (nearRight)               return Handle::Right;
+    if (nearTop)                 return Handle::Top;
+    if (nearBottom)              return Handle::Bottom;
+    return rect.contains(point) ? Handle::Move : Handle::None;
+}
+
+QRectF resizedRect(const QRectF &start, Handle handle, const QPointF &delta, double minSize)
+{
+    double left = start.left(), right = start.right(), top = start.top(), bottom = start.bottom();
+    switch (handle) {
+    case Handle::Move:
+        return start.translated(delta);
+    case Handle::None:
+        return start;
+    case Handle::Left:
+    case Handle::TopLeft:
+    case Handle::BottomLeft:
+        left = std::min(start.left() + delta.x(), right - minSize);
+        break;
+    case Handle::Right:
+    case Handle::TopRight:
+    case Handle::BottomRight:
+        right = std::max(start.right() + delta.x(), left + minSize);
+        break;
+    default:
+        break;
+    }
+    switch (handle) {
+    case Handle::Top:
+    case Handle::TopLeft:
+    case Handle::TopRight:
+        top = std::min(start.top() + delta.y(), bottom - minSize);
+        break;
+    case Handle::Bottom:
+    case Handle::BottomLeft:
+    case Handle::BottomRight:
+        bottom = std::max(start.bottom() + delta.y(), top + minSize);
+        break;
+    default:
+        break;
+    }
+    return QRectF(QPointF(left, top), QPointF(right, bottom));
+}

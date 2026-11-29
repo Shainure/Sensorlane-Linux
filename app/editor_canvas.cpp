@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "editor_canvas.h"
+
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QResizeEvent>
+
+#include <cstdio>
+#include <QElapsedTimer>
+
+#include <algorithm>
+#include <cmath>
+
+// SENSORLANE_TRACE=1 prints how long each paint and each drag step takes, to find slow parts.
+namespace {
+const bool traceOn = qEnvironmentVariableIsSet("SENSORLANE_TRACE");
+QElapsedTimer traceClock;
+qint64 lastPaintEnd = -1;
+}
+
+namespace {
+
+// The handles drawn on the selected item, and their positions on its rectangle.
+QList<QPointF> handlePoints(const QRectF &r)
+{
+    const QPointF cx((r.left() + r.right()) / 2, (r.top() + r.bottom()) / 2);
+    return {r.topLeft(), QPointF(cx.x(), r.top()), r.topRight(), QPointF(r.right(), cx.y()),
+            r.bottomRight(), QPointF(cx.x(), r.bottom()), r.bottomLeft(), QPointF(r.left(), cx.y())};
+}
+
+// The cursor for a handle: diagonal, vertical or horizontal resizing, or a move.
+Qt::CursorShape cursorFor(Handle h)
+{
+    switch (h) {
+    case Handle::TopLeft:
+    case Handle::BottomRight: return Qt::SizeFDiagCursor;
+    case Handle::TopRight:
+    case Handle::BottomLeft:  return Qt::SizeBDiagCursor;
+    case Handle::Left:
+    case Handle::Right:       return Qt::SizeHorCursor;
+    case Handle::Top:
+    case Handle::Bottom:      return Qt::SizeVerCursor;
+    case Handle::Move:        return Qt::SizeAllCursor;
+    default:                  return Qt::ArrowCursor;
+    }
+}
+
+}  // namespace
+
+EditorCanvas::EditorCanvas(QWidget *parent) : QWidget(parent)
+{
+    setFocusPolicy(Qt::StrongFocus);
+    setMouseTracking(true);
+    setMinimumSize(200, 150);
+    m_previewTimer.setSingleShot(true);
+    m_previewTimer.setInterval(16);
+    connect(&m_previewTimer, &QTimer::timeout, this, [this] { flushPreview(); });
+}
+
+void EditorCanvas::flushPreview()
+{
+    if (!m_hasPending)
+        return;
+    m_hasPending = false;
+    const qint64 started = traceOn ? traceClock.nsecsElapsed() : 0;
+    emit rectPreview(m_pendingIndex, m_pendingRect);  // the window updates the canvas here
+    if (traceOn)
+        fprintf(stderr, "trace: preview flushed, window took %.2f ms\n", (traceClock.nsecsElapsed() - started) / 1e6);
+}
+
+void EditorCanvas::setProfile(const Profile &profile)
+{
+    m_profile = profile;
+    updateLayout();
+    update();
+}
+
+void EditorCanvas::setFrame(const QImage &frame)
+{
+    m_frame = frame;
+    rescaleFrame();
+    update();
+}
+
+void EditorCanvas::rescaleFrame()
+{
+    m_frameScaled = QPixmap();
+    if (m_frame.isNull())
+        return;
+    const QSize size = QSizeF(m_profile.width * m_scale, m_profile.height * m_scale).toSize();
+    if (size.isEmpty())
+        return;
+    m_frameScaled = QPixmap::fromImage(m_frame.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+}
+
+void EditorCanvas::setSelected(int index)
+{
+    m_selected = index;
+    update();
+}
+
+void EditorCanvas::updateLayout()
+{
+    const double cw = std::max(1, m_profile.width);
+    const double ch = std::max(1, m_profile.height);
+    m_scale = std::min(width() / cw, height() / ch);
+    if (m_scale <= 0)
+        m_scale = 1;
+    const QSizeF shown(cw * m_scale, ch * m_scale);
+    m_offset = QPointF((width() - shown.width()) / 2, (height() - shown.height()) / 2);
+    rescaleFrame();
+}
+
+void EditorCanvas::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    updateLayout();
+}
+
+QPointF EditorCanvas::toCanvas(const QPointF &p) const
+{
+    return (p - m_offset) / m_scale;
+}
+
+QRectF EditorCanvas::toWidget(const QRectF &r) const
+{
+    return QRectF(r.topLeft() * m_scale + m_offset, r.size() * m_scale);
+}
+
+void EditorCanvas::paintEvent(QPaintEvent *)
+{
+    if (traceOn && !traceClock.isValid())
+        traceClock.start();
+    const qint64 started = traceOn ? traceClock.nsecsElapsed() : 0;
+    if (traceOn && lastPaintEnd >= 0)
+        fprintf(stderr, "trace: paint gap %.1f ms\n", (started - lastPaintEnd) / 1e6);
+    QPainter p(this);
+    p.fillRect(rect(), QColor(QStringLiteral("#17171b")));
+    const QRectF canvas = toWidget(QRectF(0, 0, m_profile.width, m_profile.height));
+    p.fillRect(canvas, m_profile.background);
+    if (!m_frameScaled.isNull())
+        p.drawPixmap(canvas.topLeft(), m_frameScaled);
+    p.setPen(QPen(QColor(QStringLiteral("#3a3a44")), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(canvas.adjusted(-0.5, -0.5, 0.5, 0.5));
+
+    if (traceOn) {
+        lastPaintEnd = traceClock.nsecsElapsed();
+        fprintf(stderr, "trace: paint took %.2f ms\n", (lastPaintEnd - started) / 1e6);
+    }
+    if (m_selected < 0 || m_selected >= m_profile.items.size())
+        return;
+    const QRectF box = toWidget(m_profile.items.at(m_selected).rect);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(QPen(QColor(QStringLiteral("#4da3ff")), 1.5, Qt::DashLine));
+    p.drawRect(box);
+    p.setPen(QPen(QColor(QStringLiteral("#ffffff")), 1));
+    p.setBrush(QColor(QStringLiteral("#4da3ff")));
+    for (const QPointF &h : handlePoints(box))
+        p.drawRect(QRectF(h - QPointF(4, 4), QSizeF(8, 8)));
+}
+
+void EditorCanvas::mousePressEvent(QMouseEvent *event)
+{
+    setFocus();
+    if (event->button() != Qt::LeftButton)
+        return;
+    const QPointF p = toCanvas(event->position());
+    // The selected item's handles take priority over the item under the pointer.
+    Handle handle = Handle::None;
+    if (m_selected >= 0 && m_selected < m_profile.items.size())
+        handle = handleAt(m_profile.items.at(m_selected).rect, p, handleTolerance());
+    if (handle == Handle::None) {
+        const int hit = itemAt(m_profile, p);
+        if (hit != m_selected) {
+            m_selected = hit;
+            emit selectionChanged(hit);
+        }
+        if (hit < 0)
+            return;
+        handle = Handle::Move;
+    }
+    m_dragging = true;
+    m_handle = handle;
+    m_startRect = m_profile.items.at(m_selected).rect;
+    m_startPoint = p;
+    emit editBegun();
+    update();
+}
+
+void EditorCanvas::mouseMoveEvent(QMouseEvent *event)
+{
+    const qint64 handlerStart = traceOn ? traceClock.nsecsElapsed() : 0;
+    if (traceOn)
+        fprintf(stderr, "trace: move received (dragging %d)\n", int(m_dragging));
+    const QPointF p = toCanvas(event->position());
+    if (!m_dragging) {
+        Handle h = Handle::None;
+        if (m_selected >= 0 && m_selected < m_profile.items.size())
+            h = handleAt(m_profile.items.at(m_selected).rect, p, handleTolerance());
+        if (h == Handle::None && itemAt(m_profile, p) >= 0)
+            h = Handle::Move;
+        setCursor(cursorFor(h));
+        return;
+    }
+    const QPointF delta = p - m_startPoint;
+    QRectF next = resizedRect(m_startRect, m_handle, delta, 2);
+    // Whole canvas pixels.
+    next = QRectF(QPointF(std::round(next.left()), std::round(next.top())),
+                  QPointF(std::round(next.right()), std::round(next.bottom())));
+    // Coalesced: the latest rectangle is sent at most every 16 ms, so a fast mouse costs no more.
+    m_pendingIndex = m_selected;
+    m_pendingRect = next;
+    m_hasPending = true;
+    if (!m_previewTimer.isActive())
+        m_previewTimer.start();
+    if (traceOn)
+        fprintf(stderr, "trace: move handled in %.3f ms\n", (traceClock.nsecsElapsed() - handlerStart) / 1e6);
+}
+
+void EditorCanvas::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() != Qt::LeftButton || !m_dragging)
+        return;
+    m_dragging = false;
+    m_previewTimer.stop();
+    flushPreview();  // the last position, before the edit ends
+    const QString label = m_handle == Handle::Move ? QStringLiteral("Move") : QStringLiteral("Resize");
+    emit editEnded(label);
+}
+
+void EditorCanvas::keyPressEvent(QKeyEvent *event)
+{
+    const int step = event->modifiers() & Qt::ShiftModifier ? 10 : 1;
+    switch (event->key()) {
+    case Qt::Key_Left:  emit nudged(-step, 0); return;
+    case Qt::Key_Right: emit nudged(step, 0); return;
+    case Qt::Key_Up:    emit nudged(0, -step); return;
+    case Qt::Key_Down:  emit nudged(0, step); return;
+    default: QWidget::keyPressEvent(event);
+    }
+}

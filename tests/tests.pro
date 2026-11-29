@@ -1,0 +1,10 @@
+TEMPLATE = app
+TARGET = sensorlane-tests
+QT += core gui testlib network websockets dbus
+CONFIG += c++17
+DESTDIR = $$OUT_PWD/../bin
+INCLUDEPATH += $$PWD/../core $$PWD/../app
+LIBS += -L$$OUT_PWD/../lib -lsensorlane-core
+HEADERS += ../app/editor_document.h
+SOURCES += tst_main.cpp tst_sensors.cpp tst_profile.cpp tst_renderer.cpp tst_edit.cpp tst_undo.cpp tst_ha.cpp ../app/editor_document.cpp
+PRE_TARGETDEPS += $$OUT_PWD/../lib/libsensorlane-core.a

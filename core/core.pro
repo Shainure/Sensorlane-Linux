@@ -1,0 +1,32 @@
+TEMPLATE = lib
+CONFIG += staticlib c++17
+QT += core gui network websockets dbus
+TARGET = sensorlane-core
+DESTDIR = $$OUT_PWD/../lib
+INCLUDEPATH += $$PWD
+HEADERS += \
+    sysfs.h \
+    sensor.h \
+    sensorhub.h \
+    sources.h \
+    profile.h \
+    profile_edit.h \
+    homeassistant.h \
+    secret_store.h \
+    renderer.h
+SOURCES += \
+    sysfs.cpp \
+    sensorhub.cpp \
+    source_hwmon.cpp \
+    source_system.cpp \
+    source_storage.cpp \
+    source_net.cpp \
+    source_gpu.cpp \
+    source_clock.cpp \
+    source_power.cpp \
+    source_smart.cpp \
+    profile.cpp \
+    profile_edit.cpp \
+    homeassistant.cpp \
+    secret_store.cpp \
+    renderer.cpp

@@ -1,0 +1,86 @@
+Imported 78 items from <scratchpad>
+  guess: 5, ok: 74
+
+== guess (5)
+  Voltage VDDCR_SOC              hwmon/nct6799@nct6775.656/in2 (check it in the editor)
+  TOP Fan                        hwmon/nct6799@nct6775.656/fan1 (check it in the editor)
+  Side/back fans                 hwmon/nct6799@nct6775.656/fan2 (check it in the editor)
+  BOT Fans                       hwmon/nct6799@nct6775.656/fan3 (check it in the editor)
+  Pump FAN                       hwmon/nct6799@nct6775.656/fan4 (check it in the editor)
+
+== ok (74)
+  CPU (Tctl/Tdie) Shadow         hwmon/k10temp@0000:00:18.3/temp1
+  CPU (Tctl/Tdie)                hwmon/k10temp@0000:00:18.3/temp1
+  CPU Total                      cpu/total
+  Load                           static text
+  Load                           cpu/total
+  Clock Cores (Average)          cpufreq/avg
+  RAM Load                       mem/used_percent
+  CPU Package Power              power/cpu_package
+  Core 0 T0 Usage                cpu/core0
+  Core 0 T0 Usage                cpu/core0
+  Core 0 T1 Usage                cpu/core8
+  Core 0 T1 Usage                cpu/core8
+  Core 1 T0 Usage                cpu/core1
+  Core 1 T0 Usage                cpu/core1
+  Core 1 T1 Usage                cpu/core9
+  Core 1 T1 Usage                cpu/core9
+  Core 2 T0 Usage                cpu/core2
+  Core 2 T0 Usage                cpu/core2
+  Core 2 T1 Usage                cpu/core10
+  Core 2 T1 Usage                cpu/core10
+  Core 3 T0 Usage                cpu/core3
+  Core 3 T0 Usage                cpu/core3
+  Core 3 T1 Usage                cpu/core11
+  Core 3 T1 Usage                cpu/core11
+  Core 4 T0 Usage                cpu/core4
+  Core 4 T1 Usage                cpu/core12
+  Core 4 T0 Usage                cpu/core4
+  Core 4 T1 Usage                cpu/core12
+  Core 5 T0 Usage                cpu/core5
+  Core 5 T0 Usage                cpu/core5
+  Core 5 T1 Usage                cpu/core13
+  Core 5 T1 Usage                cpu/core13
+  Core 6 T0 Usage                cpu/core6
+  Core 6 T0 Usage                cpu/core6
+  Core 6 T1 Usage                cpu/core14
+  Core 6 T1 Usage                cpu/core14
+  Core 7 T0 Usage                cpu/core7
+  Core 7 T0 Usage                cpu/core7
+  Core 7 T1 Usage                cpu/core15
+  Core 7 T1 Usage                cpu/core15
+  ------ HDD -------             static text
+  Disk C                         disk/nvme1n1/busy_percent
+  Drive Remaining Life           smart/nvme1n1/life_remaining
+  Drive Temperature              hwmon/nvme@0000:04:00.0/temp1
+  Disk V                         disk/sdb/busy_percent
+  Drive Temperature              hwmon/drivetemp@0000:0e:00.0~ata2/temp1
+  Disk S/T                       disk/sda/busy_percent
+  Drive Temperature              hwmon/drivetemp@0000:0e:00.0~ata1/temp1
+  Disk R                         disk/nvme2n1/busy_percent
+  Drive Remaining Life           smart/nvme2n1/life_remaining
+  Drive Temperature              hwmon/nvme@0000:0f:00.0/temp1
+  ------ GPU -------             static text
+  GPU Temperature                hwmon/amdgpu@0000:03:00.0/temp1
+  GPU Temperature                hwmon/amdgpu@0000:03:00.0/temp1
+  GPU Hot Spot Temperature       hwmon/amdgpu@0000:03:00.0/temp2
+  GPU Utilization                gpu/0000:03:00.0/busy_percent
+  Load                           static text
+  GPU Utilization                gpu/0000:03:00.0/busy_percent
+  GPU Clock                      hwmon/amdgpu@0000:03:00.0/freq1
+  GPU Clock                      hwmon/amdgpu@0000:03:00.0/freq1
+  GPU Voltage                    hwmon/amdgpu@0000:03:00.0/in0
+  GPU Memory Used                gpu/0000:03:00.0/vram_used_gib
+  GPU Memory Clock               hwmon/amdgpu@0000:03:00.0/freq2
+  GPU                            hwmon/amdgpu@0000:03:00.0/fan1
+  GPU Power                      hwmon/amdgpu@0000:03:00.0/power1
+  Time                           clock/time (h:mm:ss AM/PM)
+  Bed                            ha/sensor.a1mini_0309ca570401688_bed_temperature
+  nozzle                         ha/sensor.a1mini_0309ca570401688_nozzle_temperature
+  progress                       ha/sensor.a1mini_0309ca570401688_print_progress
+  Remaining:                     ha/sensor.a1mini_0309ca570401688_remaining_time
+  layer                          ha/sensor.a1mini_0309ca570401688_current_layer
+  /                              ha/sensor.a1mini_0309ca570401688_total_layer_count
+  Target Vane Angle              ha/input_number.target_vane_angle
+  Panel M.png                    picture, background (stretch)
+

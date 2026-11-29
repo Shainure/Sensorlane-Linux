@@ -1,0 +1,597 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "editor_inspector.h"
+
+#include <QCheckBox>
+#include <QApplication>
+#include <QColorDialog>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPaintEvent>
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QFont>
+#include <QHBoxLayout>
+#include <QIcon>
+#include <QLabel>
+#include <QRectF>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPalette>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QSizePolicy>
+#include <QSpinBox>
+#include <QStyle>
+#include <QStyle>
+#include <QVBoxLayout>
+
+namespace {
+
+// Which kinds a part applies to, as a bit per kind.
+constexpr unsigned bit(ItemKind k) { return 1u << static_cast<unsigned>(k); }
+constexpr unsigned Text = bit(ItemKind::Text), Rect = bit(ItemKind::Rect), Bar = bit(ItemKind::Bar),
+                   Gauge = bit(ItemKind::Gauge), Graph = bit(ItemKind::Graph);
+constexpr unsigned Any = Text | Rect | Bar | Gauge | Graph;
+constexpr unsigned Sensor = Text | Bar | Gauge | Graph;
+constexpr unsigned Range = Bar | Gauge | Graph;
+constexpr unsigned Button = bit(ItemKind::Button);
+constexpr unsigned Labelled = Text | Button;  // kinds that show text
+
+void setTextIfChanged(QLineEdit *edit, const QString &text)
+{
+    if (edit->text() != text)
+        edit->setText(text);  // setting the same text would move the cursor while the user types
+}
+
+QDoubleSpinBox *spin(double min, double max, int decimals, double step)
+{
+    auto *s = new QDoubleSpinBox;
+    s->setRange(min, max);
+    s->setDecimals(decimals);
+    s->setSingleStep(step);
+    s->setButtonSymbols(QAbstractSpinBox::PlusMinus);
+    s->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    return s;
+}
+
+// Controls that take the width of their field, and are never wider than the panel asks.
+void fillWidth(QWidget *w)
+{
+    w->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    w->setMinimumWidth(0);
+}
+
+}  // namespace
+
+namespace {
+// Labels and hints: the text colour at about 70% opacity, as InfoPanel does (its Opacity = 0.7).
+// Dark themes make the palette's "mid" colour too dark to read.
+void setMutedText(QLabel *label)
+{
+    QPalette palette = label->palette();
+    QColor color = palette.color(QPalette::WindowText);
+    color.setAlpha(180);
+    palette.setColor(QPalette::WindowText, color);
+    label->setPalette(palette);
+}
+
+// The info icon: a round outline with an "i", in the label's colour, 16 px across. Hovering shows
+// the hint at once; a click pins it open until the next click.
+class InfoIcon : public QWidget
+{
+public:
+    explicit InfoIcon(const QString &hint, QWidget *parent = nullptr) : QWidget(parent), m_hint(hint)
+    {
+        setFixedSize(16, 16);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover, true);
+    }
+
+    ~InfoIcon() override { delete m_bubble; }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        QColor color = palette().color(QPalette::WindowText);
+        color.setAlpha(180);
+        p.setPen(QPen(color, 1.2));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QRectF(rect()).adjusted(0.6, 0.6, -0.6, -0.6));
+        QFont font = p.font();
+        font.setBold(true);
+        font.setPixelSize(10);
+        p.setFont(font);
+        p.drawText(rect(), Qt::AlignCenter, QStringLiteral("i"));
+    }
+
+    void enterEvent(QEnterEvent *) override { showBubble(); }
+
+    void leaveEvent(QEvent *) override
+    {
+        if (!m_pinned)
+            hideBubble();
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton)
+            return;
+        m_pinned = !m_pinned;
+        if (m_pinned)
+            showBubble();
+        else
+            hideBubble();
+    }
+
+private:
+    // A small popup of our own: Qt's tooltip waits for the system's delay and closes on a button release.
+    void showBubble()
+    {
+        if (!m_bubble) {
+            m_bubble = new QLabel(m_hint, nullptr, Qt::ToolTip | Qt::FramelessWindowHint);
+            m_bubble->setWordWrap(true);
+            m_bubble->setMaximumWidth(260);
+            m_bubble->setMargin(8);
+            m_bubble->setAttribute(Qt::WA_ShowWithoutActivating, true);
+            m_bubble->setStyleSheet(QStringLiteral("background: palette(window); border: 1px solid palette(mid); border-radius: 4px;"));
+        }
+        m_bubble->adjustSize();
+        m_bubble->move(mapToGlobal(QPoint(width() + 6, -4)));
+        m_bubble->show();
+    }
+
+    void hideBubble()
+    {
+        if (m_bubble)
+            m_bubble->hide();
+    }
+
+    QString m_hint;
+    QLabel *m_bubble = nullptr;
+    bool m_pinned = false;
+};
+}  // namespace
+
+QWidget *editorField(const QString &label, QWidget *control, QWidget *parent, const QString &hint)
+{
+    auto *box = new QWidget(parent);
+    auto *layout = new QVBoxLayout(box);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(3);  // the label sits just above its control, clear of the info icon
+    // The label line: the name, and an info icon whose tooltip is the hint. Fields stay the same height this way.
+    auto *titleLine = new QWidget;
+    auto *titleLayout = new QHBoxLayout(titleLine);
+    titleLayout->setContentsMargins(0, 0, 0, 0);
+    titleLayout->setSpacing(4);
+    auto *title = new QLabel(label);
+    QFont small = title->font();
+    small.setPointSizeF(small.pointSizeF() * 0.95);
+    title->setFont(small);
+    setMutedText(title);
+    titleLayout->addWidget(title);
+    if (!hint.isEmpty())
+        titleLayout->addWidget(new InfoIcon(hint));  // right after the label's text
+    titleLayout->addStretch(1);
+    layout->addWidget(titleLine);
+    layout->addWidget(control);
+    box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+    return box;
+}
+
+QWidget *editorRow(const QList<QWidget *> &fields, QWidget *parent)
+{
+    auto *box = new QWidget(parent);
+    auto *layout = new QHBoxLayout(box);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(10);
+    for (QWidget *f : fields)
+        layout->addWidget(f, 1);  // equal shares: each field takes the same width
+    box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+    return box;
+}
+
+QLabel *editorGroupTitle(const QString &text, QWidget *parent)
+{
+    auto *title = new QLabel(text, parent);
+    QFont heading = title->font();
+    heading.setWeight(QFont::DemiBold);  // a section heading: semibold, the normal size
+    title->setFont(heading);
+    return title;
+}
+
+void setTopGap(QWidget *w, int gap)
+{
+    if (QLayout *layout = w->layout())
+        layout->setContentsMargins(0, gap, 0, 0);
+    else
+        w->setContentsMargins(0, gap, 0, 0);
+}
+
+Inspector::Inspector(QWidget *parent) : QWidget(parent)
+{
+    m_layout = new QVBoxLayout(this);
+    m_layout->setContentsMargins(0, 0, 0, 0);
+    m_layout->setSpacing(0);  // each part sets its own space above it (addPart, addHeading)
+
+    m_kind = new QComboBox;
+    m_kind->addItem(tr("Text"), static_cast<int>(ItemKind::Text));
+    m_kind->addItem(tr("Rectangle"), static_cast<int>(ItemKind::Rect));
+    m_kind->addItem(tr("Bar"), static_cast<int>(ItemKind::Bar));
+    m_kind->addItem(tr("Gauge"), static_cast<int>(ItemKind::Gauge));
+    m_kind->addItem(tr("Graph"), static_cast<int>(ItemKind::Graph));
+    m_kind->addItem(tr("Button"), static_cast<int>(ItemKind::Button));
+    m_id = new QLineEdit;
+    m_name = new QLineEdit;
+    m_x = spin(-16384, 16384, 0, 1);
+    m_y = spin(-16384, 16384, 0, 1);
+    m_w = spin(0, 16384, 0, 1);
+    m_h = spin(0, 16384, 0, 1);
+    m_visible = new QCheckBox(tr("On"));
+
+    m_key = new QLineEdit;
+    m_key->setPlaceholderText(tr("sensor key"));
+    m_pick = new QPushButton;
+    m_pick->setIcon(QIcon::fromTheme(QStringLiteral("edit-find"), style()->standardIcon(QStyle::SP_FileDialogContentsView)));
+    m_pick->setToolTip(tr("Pick a sensor"));
+    m_pick->setFixedWidth(m_pick->sizeHint().height() + 8);
+    m_stat = new QComboBox;
+    m_stat->addItems({tr("now"), tr("min"), tr("max"), tr("avg")});
+
+    m_text = new QLineEdit;
+    m_text->setToolTip(tr("{value} is the number or text, {unit} the unit"));
+    m_font = new QLineEdit;
+    m_fontSize = spin(1, 2048, 0, 1);
+    m_bold = new QCheckBox(tr("On"));
+    m_align = new QComboBox;
+    m_align->addItems({tr("left"), tr("center"), tr("right")});
+
+    m_min = spin(-1e9, 1e9, 2, 1);
+    m_max = spin(-1e9, 1e9, 2, 1);
+    m_decimals = new QSpinBox;
+    m_decimals->setRange(0, 6);
+    m_unit = new QLineEdit;
+
+    m_color = colorButton(tr("Text colour"));
+    m_fill = colorButton(tr("Fill colour"));
+    m_background = colorButton(tr("Track colour"));
+    m_border = colorButton(tr("Border colour"));
+    m_track = new QCheckBox(tr("On"));
+    m_showUnit = new QCheckBox(tr("On"));
+    m_hasBorder = new QCheckBox(tr("On"));
+    m_borderWidth = spin(0, 100, 1, 0.5);
+    m_radius = spin(0, 1000, 1, 1);
+
+    m_startAngle = spin(-360, 360, 0, 5);
+    m_sweep = spin(-360, 360, 0, 5);
+    m_thickness = spin(1, 500, 0, 1);
+    m_area = new QCheckBox(tr("On"));
+
+    m_haEntity = new QLineEdit;
+    m_haEntity->setPlaceholderText(tr("light.kitchen"));
+    m_haPick = new QPushButton;
+    m_haPick->setIcon(QIcon::fromTheme(QStringLiteral("edit-find"), style()->standardIcon(QStyle::SP_FileDialogContentsView)));
+    m_haPick->setToolTip(tr("Pick a Home Assistant entity"));
+    m_haPick->setFixedWidth(m_haPick->sizeHint().height() + 8);
+    m_haService = new QLineEdit;
+    m_haService->setPlaceholderText(tr("light.toggle"));
+    m_confirm = new QCheckBox(tr("On"));
+
+    // The panel, group by group. Every control has a label above it, and some a hint below.
+    addHeading(tr("Item"), Any);
+    addPart(editorField(tr("Type"), m_kind, nullptr, tr("Changing the type keeps the position, size and id.")), Any);
+    addPart(editorField(tr("Id"), m_id, nullptr, tr("Used in saved files. Letters, digits, dot, _ and -.")), Any);
+    addPart(editorField(tr("Name"), m_name, nullptr, tr("A name for the list. Not drawn.")), Any);
+    addPart(editorField(tr("Shown"), m_visible), Any);
+
+    addHeading(tr("Position and size"), Any);
+    addPart(editorRow({editorField(tr("X (px)"), m_x, nullptr, tr("From the canvas's left edge.")),
+                       editorField(tr("Y (px)"), m_y, nullptr, tr("From the canvas's top edge."))}), Any);
+    addPart(editorRow({editorField(tr("Width (px)"), m_w), editorField(tr("Height (px)"), m_h)}), Any);
+
+    QWidget *keyControl = new QWidget;
+    auto *keyLayout = new QHBoxLayout(keyControl);
+    keyLayout->setContentsMargins(0, 0, 0, 0);
+    keyLayout->setSpacing(6);
+    keyLayout->addWidget(m_key, 1);
+    keyLayout->addWidget(m_pick);
+    addHeading(tr("Sensor"), Sensor);
+    addPart(editorField(tr("Sensor"), keyControl, nullptr, tr("The reading this item shows. Pick one with the magnifier.")), Sensor);
+    addPart(editorField(tr("Value to show"), m_stat,
+                        nullptr, tr("now: the reading now. min, max, avg: since the editor was opened.")), Sensor);
+
+    addHeading(tr("Text"), Text);
+    addPart(editorField(tr("Text pattern"), m_text, nullptr,
+                        tr("{value} is the number or text, {unit} is the unit. Example: CPU {value}{unit}")), Text);
+    addPart(editorRow({editorField(tr("Font"), m_font), editorField(tr("Size (px)"), m_fontSize)}), Labelled);
+    addPart(editorRow({editorField(tr("Alignment"), m_align), editorField(tr("Bold"), m_bold)}), Labelled);
+    addPart(editorField(tr("Text colour"), m_color), Text | Button);
+
+    addHeading(tr("Value"), Sensor);
+    addPart(editorField(tr("Decimal places"), m_decimals, nullptr, tr("0 shows 2 for 2.8.")), Sensor);
+    addPart(editorField(tr("Unit"), m_unit, nullptr, tr("Overrides the sensor's unit. Leave empty to use the sensor's.")), Sensor);
+    addPart(editorField(tr("Show unit"), m_showUnit), Sensor);
+
+    addHeading(tr("Scale"), Range);
+
+    addPart(editorRow({editorField(tr("Minimum value"), m_min), editorField(tr("Maximum value"), m_max)}), Range);
+
+    addHeading(tr("Colours"), Rect | Bar | Gauge | Graph);
+    addPart(editorField(tr("Fill colour"), m_fill, nullptr, tr("The bar, arc or line.")), Rect | Bar | Gauge | Graph | Button);
+    addPart(editorField(tr("Track"), m_track, nullptr, tr("The empty part of a bar or arc. Off means transparent.")), Bar | Gauge);
+    addPart(editorField(tr("Track colour"), m_background), Bar | Gauge);
+
+    addHeading(tr("Shape"), Rect | Bar);
+    addPart(editorField(tr("Corner radius (px)"), m_radius), Rect | Bar | Button);
+    addPart(editorField(tr("Border"), m_hasBorder), Rect | Bar);
+    addPart(editorRow({editorField(tr("Border colour"), m_border), editorField(tr("Border width (px)"), m_borderWidth)}), Rect | Bar);
+
+    addHeading(tr("Arc"), Gauge);
+    addPart(editorRow({editorField(tr("Start (degrees)"), m_startAngle, nullptr, tr("0 is at 3 o'clock.")),
+                       editorField(tr("Length (degrees)"), m_sweep)}), Gauge);
+    addPart(editorField(tr("Thickness (px)"), m_thickness), Gauge);
+
+    QWidget *entityControl = new QWidget;
+    auto *entityLayout = new QHBoxLayout(entityControl);
+    entityLayout->setContentsMargins(0, 0, 0, 0);
+    entityLayout->setSpacing(6);
+    entityLayout->addWidget(m_haEntity, 1);
+    entityLayout->addWidget(m_haPick);
+    addHeading(tr("Action"), Button);
+    addPart(editorField(tr("Entity"), entityControl, nullptr, tr("The Home Assistant entity the button controls.")), Button);
+    addPart(editorField(tr("Service"), m_haService, nullptr,
+                        tr("What to do, as domain.service: light.toggle, light.turn_on, switch.turn_off, script.turn_on.")), Button);
+    addPart(editorField(tr("Ask before running"), m_confirm, nullptr, tr("Shows a question before the action runs.")), Button);
+
+    addHeading(tr("Graph"), Graph);
+    addPart(editorField(tr("Area"), m_area), Graph);
+    m_layout->addStretch(1);
+
+    // Every control reports its change as an edit. While an item is loading, nothing is sent.
+    connect(m_id, &QLineEdit::editingFinished, this, [this] {
+        if (m_loading)
+            return;
+        const QString id = m_id->text().trimmed();
+        if (id == m_currentId)
+            return;
+        const bool valid = QRegularExpression(QStringLiteral("^[A-Za-z0-9_.-]{1,64}$")).match(id).hasMatch();
+        if (!valid || m_otherIds.contains(id)) {
+            // Say why, and put the old id back: a silent refusal looks like a bug.
+            QMessageBox::warning(this, tr("Id not changed"),
+                                 valid ? tr("Another item already has the id \"%1\".").arg(id)
+                                       : tr("\"%1\" is not a valid id. Use letters, digits, dot, underscore or dash (up to 64).").arg(id));
+            m_loading = true;
+            m_id->setText(m_currentId);
+            m_loading = false;
+            return;
+        }
+        change(tr("Rename"), [id](Item &i) { i.id = id; });
+    });
+    connect(m_name, &QLineEdit::editingFinished, this, [this] {
+        if (!m_loading) change(tr("Rename item"), [n = m_name->text()](Item &i) { i.name = n; });
+    });
+    for (QDoubleSpinBox *s : {m_x, m_y, m_w, m_h}) {
+        connect(s, &QDoubleSpinBox::valueChanged, this, [this, s] {
+            if (m_loading) return;
+            const double v = s->value();
+            const bool moves = s == m_x || s == m_y;
+            const bool horizontal = s == m_x || s == m_w;
+            change(moves ? tr("Move") : tr("Resize"), [horizontal, moves, v](Item &i) {
+                QRectF r = i.rect;
+                if (moves && horizontal) r.moveLeft(v);
+                else if (moves) r.moveTop(v);
+                else if (horizontal) r.setWidth(v);
+                else r.setHeight(v);
+                i.rect = r;
+            }, QStringLiteral("rect"));
+        });
+    }
+    connect(m_kind, &QComboBox::currentIndexChanged, this, [this](int idx) {
+        if (m_loading)
+            return;
+        const ItemKind kind = static_cast<ItemKind>(m_kind->itemData(idx).toInt());
+        change(tr("Type"), [kind](Item &i) {
+            i.kind = kind;
+            if (kind == ItemKind::Button) {
+                // A button needs an entity and a service: take the entity from a Home Assistant binding, if any.
+                if (i.haEntity.isEmpty() && i.binding.key.startsWith(QLatin1String("ha/")))
+                    i.haEntity = i.binding.key.mid(3);
+                if (i.haService.isEmpty())
+                    i.haService = QStringLiteral("homeassistant.toggle");
+            }
+        });
+    });
+    connect(m_visible, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Visibility"), [on](Item &i) { i.visible = on; }); });
+    connect(m_key, &QLineEdit::editingFinished, this, [this] {
+        if (!m_loading) change(tr("Sensor"), [k = m_key->text().trimmed()](Item &i) { i.binding.key = k; });
+    });
+    connect(m_pick, &QPushButton::clicked, this, [this] { emit pickSensorRequested(); });
+    connect(m_haPick, &QPushButton::clicked, this, [this] { emit pickEntityRequested(); });
+    connect(m_haEntity, &QLineEdit::editingFinished, this, [this] {
+        if (!m_loading) change(tr("Entity"), [e = m_haEntity->text().trimmed()](Item &i) { i.haEntity = e; });
+    });
+    connect(m_haService, &QLineEdit::editingFinished, this, [this] {
+        if (!m_loading) change(tr("Service"), [v = m_haService->text().trimmed()](Item &i) { i.haService = v; });
+    });
+    connect(m_confirm, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Ask before running"), [on](Item &i) { i.confirm = on; }); });
+    connect(m_stat, &QComboBox::currentIndexChanged, this, [this](int idx) {
+        if (!m_loading) change(tr("Value"), [idx](Item &i) { i.binding.stat = static_cast<Stat>(idx); });
+    });
+    connect(m_text, &QLineEdit::editingFinished, this, [this] {
+        if (!m_loading) change(tr("Text"), [t = m_text->text()](Item &i) { i.text = t; });
+    });
+    connect(m_font, &QLineEdit::editingFinished, this, [this] {
+        if (!m_loading) change(tr("Font"), [f = m_font->text()](Item &i) { i.fontFamily = f; });
+    });
+    connect(m_fontSize, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+        if (!m_loading) change(tr("Font size"), [v](Item &i) { i.fontSize = v; }, QStringLiteral("fontSize"));
+    });
+    connect(m_bold, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Bold"), [on](Item &i) { i.bold = on; }); });
+    connect(m_align, &QComboBox::currentIndexChanged, this, [this](int idx) {
+        static const char *names[] = {"left", "center", "right"};
+        if (!m_loading) change(tr("Align"), [idx](Item &i) { i.align = QLatin1String(names[idx]); });
+    });
+    connect(m_min, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Minimum"), [v](Item &i) { i.min = v; }, QStringLiteral("min")); });
+    connect(m_max, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Maximum"), [v](Item &i) { i.max = v; }, QStringLiteral("max")); });
+    connect(m_decimals, &QSpinBox::valueChanged, this, [this](int v) { if (!m_loading) change(tr("Decimals"), [v](Item &i) { i.decimals = v; }, QStringLiteral("decimals")); });
+    connect(m_showUnit, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Show unit"), [on](Item &i) { i.showUnit = on; }); });
+    connect(m_unit, &QLineEdit::editingFinished, this, [this] {
+        if (!m_loading) change(tr("Unit"), [u = m_unit->text()](Item &i) { i.unit = u; });
+    });
+    connect(m_hasBorder, &QCheckBox::toggled, this, [this](bool on) {
+        if (!m_loading) change(tr("Border"), [on](Item &i) { i.border = on ? QColor(Qt::white) : QColor(); });
+    });
+    connect(m_borderWidth, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Border width"), [v](Item &i) { i.borderWidth = v; }, QStringLiteral("borderWidth")); });
+    connect(m_radius, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Corner radius"), [v](Item &i) { i.radius = v; }, QStringLiteral("radius")); });
+    connect(m_startAngle, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Start angle"), [v](Item &i) { i.startAngle = v; }, QStringLiteral("startAngle")); });
+    connect(m_sweep, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Sweep"), [v](Item &i) { i.sweep = v; }, QStringLiteral("sweep")); });
+    connect(m_thickness, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Thickness"), [v](Item &i) { i.thickness = v; }, QStringLiteral("thickness")); });
+    connect(m_area, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Fill under the line"), [on](Item &i) { i.area = on; }); });
+
+    pickColor(m_color, tr("Text colour"), [](Item &i, const QColor &c) { i.color = c; });
+    pickColor(m_fill, tr("Fill colour"), [](Item &i, const QColor &c) { i.fill = c; });
+    connect(m_track, &QCheckBox::toggled, this, [this](bool on) {
+        if (m_loading)
+            return;
+        change(tr("Track"), [on](Item &i) {
+            QColor c = i.background;
+            if (on) {
+                // Keep the colour it had (turning off only makes it transparent). A never-set track is black with alpha 0.
+                if (c.rgb() == 0 && c.alpha() == 0)
+                    c = QColor(0x2a, 0x2a, 0x30);
+                c.setAlpha(255);
+            } else {
+                c.setAlpha(0);
+            }
+            i.background = c;
+        });
+    });
+    pickColor(m_background, tr("Track colour"), [](Item &i, const QColor &c) { i.background = c; }, false);
+    pickColor(m_border, tr("Border colour"), [](Item &i, const QColor &c) { i.border = c; });
+    setItem(nullptr, {});
+}
+
+void Inspector::addPart(QWidget *widget, unsigned mask)
+{
+    // A field after a heading: 10 px. After another field: 20 px. The first part: none.
+    const bool first = m_parts.isEmpty();
+    setTopGap(widget, first ? 0 : m_lastWasHeading ? 10 : 20);
+    widget->setParent(this);
+    m_layout->addWidget(widget);
+    m_parts.append(Part{widget, mask});
+    m_lastWasHeading = false;
+}
+
+void Inspector::addHeading(const QString &text, unsigned mask)
+{
+    // A heading: 10 px above it, from the field before (or none at the top); 10 px to the fields after.
+    QLabel *title = editorGroupTitle(text, this);
+    setTopGap(title, m_parts.isEmpty() ? 0 : 10);
+    m_layout->addWidget(title);
+    m_parts.append(Part{title, mask});
+    m_lastWasHeading = true;
+}
+
+QPushButton *Inspector::colorButton(const QString &tooltip)
+{
+    auto *b = new QPushButton;
+    b->setToolTip(tooltip);
+    b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    return b;
+}
+
+void Inspector::setColor(QPushButton *button, const QColor &c)
+{
+    if (button->property("colour").value<QColor>() == c)
+        return;  // unchanged: restyling a button is slow, so skip it
+    button->setProperty("colour", c);
+    button->setText(c.isValid() ? c.name(c.alpha() == 255 ? QColor::HexRgb : QColor::HexArgb) : tr("none"));
+    button->setStyleSheet(c.isValid() ? QStringLiteral("text-align: left; padding-left: 8px; background: %1;").arg(c.name(QColor::HexRgb))
+                                      : QString());
+}
+
+void Inspector::pickColor(QPushButton *button, const QString &label, std::function<void(Item &, const QColor &)> apply, bool withAlpha)
+{
+    connect(button, &QPushButton::clicked, this, [this, button, label, apply, withAlpha] {
+        // A transparent colour starts the dialog opaque: otherwise the picked colour keeps alpha 0 and stays invisible.
+        QColor start = button->property("colour").value<QColor>();
+        if (!start.isValid() || start.alpha() == 0)
+            start = QColor(Qt::white);
+        const QColorDialog::ColorDialogOptions options = withAlpha ? QColorDialog::ShowAlphaChannel : QColorDialog::ColorDialogOptions();
+        QColor c = QColorDialog::getColor(start, this, label, options);
+        if (!c.isValid())
+            return;
+        if (!withAlpha)
+            c.setAlpha(255);
+        change(label, [apply, c](Item &i) { apply(i, c); });
+    });
+}
+
+void Inspector::change(const QString &label, Change c, const QString &mergeKey)
+{
+    emit edit(std::move(c), label, mergeKey);
+}
+
+void Inspector::showPartsFor(ItemKind kind, bool hasItem)
+{
+    // Showing or hiding a field moves the ones below it, and can take the focus away: only do it when the kind changes.
+    if (hasItem == m_shownAny && (!hasItem || kind == m_shownKind))
+        return;
+    m_shownAny = hasItem;
+    m_shownKind = kind;
+    for (const Part &p : std::as_const(m_parts))
+        p.widget->setVisible(hasItem && (p.mask & bit(kind)));
+}
+
+
+void Inspector::setItem(const Item *item, const QStringList &otherIds)
+{
+    m_loading = true;
+    m_otherIds = otherIds;
+    if (!item) {
+        m_shownAny = true;  // force the hide below to run
+        m_shownKind = ItemKind::Text;
+        showPartsFor(ItemKind::Text, false);
+        m_loading = false;
+        return;
+    }
+    showPartsFor(item->kind, true);
+    m_kind->setCurrentIndex(std::max(0, m_kind->findData(static_cast<int>(item->kind))));
+    m_currentId = item->id;
+    setTextIfChanged(m_id, item->id);
+    setTextIfChanged(m_name, item->name);
+    m_x->setValue(item->rect.left());
+    m_y->setValue(item->rect.top());
+    m_w->setValue(item->rect.width());
+    m_h->setValue(item->rect.height());
+    m_visible->setChecked(item->visible);
+    setTextIfChanged(m_key, item->binding.key);
+    m_stat->setCurrentIndex(static_cast<int>(item->binding.stat));
+    setTextIfChanged(m_text, item->text);
+    setTextIfChanged(m_font, item->fontFamily);
+    m_fontSize->setValue(item->fontSize);
+    m_bold->setChecked(item->bold);
+    m_align->setCurrentIndex(item->align == QLatin1String("center") ? 1 : item->align == QLatin1String("right") ? 2 : 0);
+    m_min->setValue(item->min);
+    m_max->setValue(item->max);
+    m_decimals->setValue(item->decimals);
+    setTextIfChanged(m_unit, item->unit);
+    m_showUnit->setChecked(item->showUnit);
+    setColor(m_color, item->color);
+    setColor(m_fill, item->fill);
+    setColor(m_background, item->background);
+    m_track->setChecked(item->background.alpha() > 0);
+    setColor(m_border, item->border);
+    m_hasBorder->setChecked(item->border.isValid());
+    m_borderWidth->setValue(item->borderWidth);
+    m_radius->setValue(item->radius);
+    m_startAngle->setValue(item->startAngle);
+    m_sweep->setValue(item->sweep);
+    m_thickness->setValue(item->thickness);
+    m_area->setChecked(item->area);
+    setTextIfChanged(m_haEntity, item->haEntity);
+    setTextIfChanged(m_haService, item->haService);
+    m_confirm->setChecked(item->confirm);
+    m_loading = false;
+}

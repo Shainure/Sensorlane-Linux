@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The editor's canvas: the live frame of the profile, with the selected item's outline and
+// handles. Drag an item to move it, drag a handle to resize it, arrow keys nudge it.
+// Changes are reported to the window, which records them in the undo history.
+#pragma once
+
+#include "profile.h"
+
+#include <QImage>
+#include <QPixmap>
+#include <QTimer>
+#include <QPointF>
+#include <QRectF>
+#include <QWidget>
+
+class QResizeEvent;
+
+#include "profile_edit.h"
+
+class EditorCanvas : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit EditorCanvas(QWidget *parent = nullptr);
+
+    void setProfile(const Profile &profile);   // the geometry shown and edited
+    void setFrame(const QImage &frame);        // the live picture under the outlines
+    void setSelected(int index);
+    int selected() const { return m_selected; }
+
+signals:
+    void selectionChanged(int index);
+    void editBegun();
+    void rectPreview(int index, QRectF rect);  // during a drag: the item's new rectangle
+    void editEnded(const QString &label);      // the drag is over: one undo step
+    void nudged(int dx, int dy);               // an arrow key, with Shift for ten steps
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    void updateLayout();
+    void rescaleFrame();
+    void flushPreview();
+    QPointF toCanvas(const QPointF &widgetPoint) const;
+    QRectF toWidget(const QRectF &canvasRect) const;
+    double handleTolerance() const { return 6.0 / m_scale; }
+
+    Profile m_profile;
+    QImage m_frame;
+    QPixmap m_frameScaled;  // the frame at the size it is shown: scaled once, not on every paint
+    int m_selected = -1;
+    double m_scale = 1.0;
+    QPointF m_offset;     // widget position of the canvas's top-left corner
+
+    bool m_dragging = false;
+    QTimer m_previewTimer;  // drag updates are sent at most every 16 ms
+    bool m_hasPending = false;
+    int m_pendingIndex = -1;
+    QRectF m_pendingRect;
+    Handle m_handle = Handle::None;
+    QRectF m_startRect;
+    QPointF m_startPoint;  // in canvas coordinates
+};
