@@ -38,9 +38,9 @@ Exit: a short write-up in `docs/findings.md` with what each item needs, what is 
 
 Exit: the user sees a live image of a profile on this machine, updated every second.
 
-## Phase 3: Desktop output (done 2026-11-29, except screen pinning)
+## Phase 3: Desktop output (done 2026-11-29; screen pinning dropped)
 
-Built as a normal borderless window, moved and resized by KWin (see `decisions.md`). Tested by the user: drag and resize work. Not done: placing it on a chosen screen (a KWin rule, later).
+Built as a normal borderless window, moved and resized by KWin (see `decisions.md`). Tested by the user: drag and resize work. Position, size and always-on-top are remembered; Restart position puts it back in the middle of the screen. Placing it on a chosen screen was dropped: the position memory covers it.
 
 - Show the rendered profile in a desktop window, on a chosen screen and position, with the same placement logic as HASS Companion (taskbar aware) if that fits.
 - Click-through, always-on-top options as needed.
