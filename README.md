@@ -78,23 +78,31 @@ It makes RAPL's energy counter readable with a udev rule. Nothing else runs as r
 
 ## Home Assistant
 
-Create `~/.config/sensorlane/homeassistant.json` (keep it private: `chmod 600`):
+Set the address and the access token from the tray or panel menu: **Home Assistant…**. The token goes into KWallet, the KDE secret store, and is never written to a file. The address goes into `~/.config/sensorlane/homeassistant.json`. The same can be done in a terminal, where the token is typed without echo:
 
 ```
-{"url": "http://your-host:8123", "token": "a long-lived access token"}
+~/.local/bin/sensorlane --set-ha-token
 ```
+
+Create the access token in Home Assistant under your profile, "Security", "Long-lived access tokens".
 
 Entity states come over Home Assistant's WebSocket (subscribe_entities, the same as the InfoPanel plugin), so a change arrives within a moment. Every entity becomes a sensor under `ha/<entity id>` (a number when its state is a number, text otherwise). In the editor, a Button item (Insert > Button) calls a service when pressed on the desktop window: set its entity and service (for example `light.toggle`), and tick "Ask before running" to be asked first. The token is only sent to the Home Assistant address, in an Authorization header.
 
+A token that an earlier version kept in `homeassistant.json` is moved into KWallet the first time the app starts, and removed from the file.
+
 ## Profiles
 
-A profile is a JSON file (`"format": "sensorlane.profile/1"`): a canvas size, a background, and a list of items. Items are `text`, `rect`, `bar`, `gauge` and `graph`. The numeric items bind to a sensor key (`cpu/total`, `mem/used_percent`, `hwmon/...`) and a statistic (`now`, `min`, `max`, `avg`). See `examples/demo.json`.
+A profile is a JSON file (`"format": "sensorlane.profile/1"`): a canvas size, a background, and a list of items. Items are `text`, `rect`, `bar`, `gauge` and `graph`. The numeric items bind to a sensor key (`cpu/total`, `mem/used_percent`, `hwmon/...`) and a statistic (`now`, `min`, `max`, `avg`). See `examples/demo.json` (sensors every machine has, plus `sun.sun` from Home Assistant) and `examples/starter.json` (system sensors only).
 
 ## Sensors
 
 Sensors are read from `/sys` and `/proc` as the normal user, with no extra packages. Only the sensors a profile uses are read. Sources: hwmon chips (temperatures, fans, voltages, power, clocks), thermal zones, CPU load and clocks, memory and swap, uptime, disks (rates, busy, usage), network (state and rates), and AMD GPUs (usage and VRAM).
 
 Not available without root or a kernel driver on the test machine: board fan speeds and voltages (no Super I/O driver is loaded), CPU package power (RAPL is root-only), and SMART data.
+
+## AI-generated code disclaimer
+
+This project was written with AI assistance (Claude Code). The author has not reviewed all of the code. Read it before relying on it, especially the D-Bus, KWin script and tray menu parts, and the handling of the access token. Use at your own risk.
 
 ## Licence
 

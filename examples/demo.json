@@ -1,45 +1,66 @@
 {
-  "background": "#101014",
-  "backgroundFit": "cover",
-  "backgroundImage": "",
   "format": "sensorlane.profile/1",
+  "name": "Demo",
+  "width": 800,
   "height": 480,
+  "background": "#101014",
+  "backgroundImage": "",
+  "backgroundFit": "cover",
   "items": [
     {
       "align": "left",
-      "color": "#e8e8e8",
+      "color": "#e8e8ee",
       "font": {
-        "bold": true,
         "family": "Inter",
-        "size": 26
+        "size": 28,
+        "bold": true
       },
-      "h": 40,
+      "h": 44,
       "id": "title",
       "kind": "text",
-      "text": "This machine",
-      "w": 760,
+      "text": "Sensorlane demo",
+      "w": 520,
       "x": 20,
-      "y": 10
+      "y": 14,
+      "name": "Title"
+    },
+    {
+      "align": "right",
+      "binding": {
+        "key": "clock/time",
+        "stat": "now"
+      },
+      "color": "#e8e8ee",
+      "font": {
+        "family": "Inter",
+        "size": 28,
+        "bold": false
+      },
+      "h": 44,
+      "id": "clock",
+      "kind": "text",
+      "text": "{value}",
+      "w": 240,
+      "x": 540,
+      "y": 14,
+      "name": "Clock"
     },
     {
       "align": "left",
-      "binding": {
-        "key": "cpu/total",
-        "stat": "now"
-      },
-      "color": "#e8e8e8",
+      "color": "#8fb8ff",
       "font": {
-        "bold": false,
         "family": "Inter",
-        "size": 28
+        "size": 16,
+        "bold": true
       },
-      "h": 40,
-      "id": "cpu_label",
+      "h": 30,
+      "id": "cpu_head",
       "kind": "text",
-      "text": "CPU {value}{unit}",
-      "w": 380,
+      "text": "PROCESSOR",
+      "w": 360,
       "x": 20,
-      "y": 70
+      "y": 80,
+      "name": "Processor heading"
     },
     {
       "background": "#2a2a30",
@@ -49,16 +70,39 @@
       },
       "decimals": 1,
       "fill": "#40c080",
-      "h": 36,
+      "h": 30,
       "id": "cpu_bar",
       "kind": "bar",
       "max": 100,
       "min": 0,
       "radius": 4,
       "unit": "%",
-      "w": 380,
-      "x": 48,
-      "y": 120
+      "w": 360,
+      "x": 20,
+      "y": 116,
+      "name": "CPU load bar",
+      "vertical": false
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/total",
+        "stat": "now"
+      },
+      "color": "#e8e8ee",
+      "font": {
+        "family": "Inter",
+        "size": 24,
+        "bold": false
+      },
+      "h": 40,
+      "id": "cpu_value",
+      "kind": "text",
+      "text": "{value}{unit} load",
+      "w": 360,
+      "x": 20,
+      "y": 156,
+      "name": "CPU load"
     },
     {
       "area": true,
@@ -69,55 +113,33 @@
       },
       "decimals": 1,
       "fill": "#40c080",
-      "h": 120,
+      "h": 110,
       "id": "cpu_graph",
       "kind": "graph",
       "max": 100,
       "min": 0,
       "unit": "",
-      "w": 380,
+      "w": 360,
       "x": 20,
-      "y": 150
+      "y": 204,
+      "name": "CPU load history"
     },
     {
       "align": "left",
-      "binding": {
-        "key": "net/enp9s0/down_kibps",
-        "stat": "now"
-      },
-      "color": "#a0a8b0",
+      "color": "#8fb8ff",
       "font": {
-        "bold": false,
         "family": "Inter",
-        "size": 22
+        "size": 16,
+        "bold": true
       },
-      "h": 36,
-      "id": "net_down",
+      "h": 30,
+      "id": "mem_head",
       "kind": "text",
-      "text": "Download {value}{unit}",
-      "w": 760,
-      "x": 20,
-      "y": 341
-    },
-    {
-      "align": "left",
-      "binding": {
-        "key": "net/enp9s0/down_kibps",
-        "stat": "now"
-      },
-      "color": "#a0a8b0",
-      "font": {
-        "bold": false,
-        "family": "Inter",
-        "size": 22
-      },
-      "h": 36,
-      "id": "net_down-copy",
-      "kind": "text",
-      "text": "Download {value}{unit}",
-      "w": 760,
-      "x": 6,
-      "y": 428
+      "text": "MEMORY",
+      "w": 360,
+      "x": 420,
+      "y": 80,
+      "name": "Memory heading"
     },
     {
       "background": "#2a2a30",
@@ -137,28 +159,51 @@
       "thickness": 14,
       "unit": "",
       "w": 150,
-      "x": 430,
-      "y": 70
+      "x": 420,
+      "y": 116,
+      "name": "Memory gauge"
     },
     {
-      "align": "center",
+      "align": "left",
       "binding": {
         "key": "mem/used_percent",
         "stat": "now"
       },
-      "color": "#e8e8e8",
+      "color": "#e8e8ee",
       "font": {
-        "bold": false,
         "family": "Inter",
-        "size": 18
+        "size": 26,
+        "bold": false
       },
-      "h": 30,
-      "id": "mem_label",
+      "h": 40,
+      "id": "mem_value",
       "kind": "text",
-      "text": "RAM {value}{unit}",
-      "w": 150,
-      "x": 430,
-      "y": 230
+      "text": "{value}{unit}",
+      "w": 180,
+      "x": 600,
+      "y": 140,
+      "name": "Memory used"
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "mem/used_gib",
+        "stat": "now"
+      },
+      "color": "#e8e8ee",
+      "font": {
+        "family": "Inter",
+        "size": 18,
+        "bold": false
+      },
+      "h": 36,
+      "id": "mem_gib",
+      "kind": "text",
+      "text": "{value} GiB used",
+      "w": 180,
+      "x": 600,
+      "y": 186,
+      "name": "Memory GiB"
     },
     {
       "align": "left",
@@ -166,65 +211,58 @@
         "key": "uptime/text",
         "stat": "now"
       },
-      "color": "#a0a8b0",
+      "color": "#e8e8ee",
       "font": {
-        "bold": false,
         "family": "Inter",
-        "size": 22
+        "size": 22,
+        "bold": false
       },
       "h": 36,
       "id": "uptime",
       "kind": "text",
       "text": "Up {value}",
-      "w": 760,
+      "w": 360,
       "x": 20,
-      "y": 300
+      "y": 350,
+      "name": "Uptime"
     },
     {
-      "binding": {
-        "key": "ha/input_boolean.helper_boolean",
-        "stat": "now"
-      },
-      "color": "#ffffff",
-      "entity": "input_boolean.helper_boolean",
-      "fill": "#00ff00",
+      "align": "left",
+      "color": "#8fb8ff",
       "font": {
-        "bold": false,
         "family": "Inter",
-        "size": 24
+        "size": 16,
+        "bold": true
       },
-      "h": 40,
-      "id": "input.boolean",
-      "kind": "button",
-      "radius": 0,
-      "service": "homeassistant.toggle",
-      "text": "{value}{unit}",
-      "w": 220,
-      "x": 302,
-      "y": 399
+      "h": 30,
+      "id": "ha_head",
+      "kind": "text",
+      "text": "HOME ASSISTANT",
+      "w": 360,
+      "x": 420,
+      "y": 350,
+      "name": "Home Assistant heading"
     },
     {
       "align": "left",
       "binding": {
-        "key": "ha/input_button.helper_button",
+        "key": "ha/sun.sun",
         "stat": "now"
       },
-      "color": "#ffffff",
+      "color": "#e8e8ee",
       "font": {
-        "bold": false,
         "family": "Inter",
-        "size": 24
+        "size": 22,
+        "bold": false
       },
-      "h": 40,
-      "id": "text-3",
+      "h": 36,
+      "id": "sun",
       "kind": "text",
-      "name": "helper.button",
-      "text": "{value}{unit}",
-      "w": 220,
-      "x": 320,
-      "y": 290
+      "text": "Sun {value}",
+      "w": 360,
+      "x": 420,
+      "y": 386,
+      "name": "Sun"
     }
-  ],
-  "name": "Demo",
-  "width": 800
+  ]
 }
