@@ -5,7 +5,7 @@
 
 #include <QString>
 
-#define SENSORLANE_VERSION "0.2"
+#define SENSORLANE_VERSION "0.3"
 
 // "v0.2 · build 7", or "v0.2" when no build number was written.
 QString buildLabel();
