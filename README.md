@@ -2,7 +2,23 @@
 
 Sensors on a dashboard, drawn as a profile on a dedicated screen. A Linux (KDE Plasma, Wayland) app written in Qt 6 / C++.
 
-Status: phase 6 (Home Assistant: entities as sensors, and quick-action buttons), built and tested against a fake server. The panel, the tray and the editor run in one app. See `docs/plan.md`.
+Status: phases 0 to 4 and 6 are built (sensors, the panel, the editor, Home Assistant). Phase 7 (install, packaging) is in progress. See `docs/plan.md`.
+
+## Install
+
+Needs Qt 6 (qt6-base, qt6-websockets) and a C++ compiler. On Arch/CachyOS: `sudo pacman -S qt6-base qt6-websockets base-devel`.
+
+```
+./install.sh
+```
+
+This builds the release, copies the program to `~/.local/bin/sensorlane`, a starter profile to `~/.local/share/sensorlane/`, and adds "Sensorlane" to the application menu. Nothing needs root. `./uninstall.sh` removes those files; your settings in `~/.config/sensorlane` stay.
+
+The CPU package power reading needs one root step, which the installer prints at the end:
+
+```
+sudo scripts/root/install-root-sensors.sh
+```
 
 ## Build
 
@@ -82,4 +98,8 @@ Not available without root or a kernel driver on the test machine: board fan spe
 
 ## Licence
 
-GPL-3.0-or-later. See `LICENSE` (to add).
+Copyright (C) 2026 Shainure.
+
+Sensorlane is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See `LICENSE`.
+
+Sensorlane comes with no warranty. Use it at your own risk: it reads sensors and can call Home Assistant services, which you configure yourself.

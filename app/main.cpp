@@ -28,6 +28,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTextStream>
 #include <QThread>
 #include <QTimer>
@@ -116,6 +117,8 @@ QString defaultProfilePath()
         QStringLiteral("examples/demo.json"),
         QStringLiteral("../examples/demo.json"),
         QCoreApplication::applicationDirPath() + QStringLiteral("/../../examples/demo.json"),
+        // An installed copy (install.sh): the starter profile in the data folder.
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/sensorlane/starter.json"),
     };
     for (const QString &c : candidates) {
         if (QFileInfo::exists(c))

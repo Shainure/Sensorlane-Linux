@@ -1,0 +1,166 @@
+{
+  "background": "#101014",
+  "backgroundFit": "cover",
+  "backgroundImage": "",
+  "format": "sensorlane.profile/1",
+  "height": 480,
+  "items": [
+    {
+      "align": "left",
+      "color": "#e8e8e8",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 26
+      },
+      "h": 40,
+      "id": "title",
+      "kind": "text",
+      "text": "This machine",
+      "w": 760,
+      "x": 20,
+      "y": 10
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/total",
+        "stat": "now"
+      },
+      "color": "#e8e8e8",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 28
+      },
+      "h": 40,
+      "id": "cpu_label",
+      "kind": "text",
+      "text": "CPU {value}{unit}",
+      "w": 380,
+      "x": 20,
+      "y": 70
+    },
+    {
+      "background": "#2a2a30",
+      "binding": {
+        "key": "cpu/total",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#40c080",
+      "h": 36,
+      "id": "cpu_bar",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "radius": 4,
+      "unit": "%",
+      "w": 380,
+      "x": 48,
+      "y": 120
+    },
+    {
+      "area": true,
+      "background": "#3c3c3c",
+      "binding": {
+        "key": "cpu/total",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#40c080",
+      "h": 120,
+      "id": "cpu_graph",
+      "kind": "graph",
+      "max": 100,
+      "min": 0,
+      "unit": "",
+      "w": 380,
+      "x": 20,
+      "y": 150
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "net/enp9s0/down_kibps",
+        "stat": "now"
+      },
+      "color": "#a0a8b0",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 22
+      },
+      "h": 36,
+      "id": "net_down",
+      "kind": "text",
+      "text": "Download {value}{unit}",
+      "w": 760,
+      "x": 20,
+      "y": 341
+    },
+    {
+      "background": "#2a2a30",
+      "binding": {
+        "key": "mem/used_percent",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#e0a040",
+      "h": 150,
+      "id": "mem_gauge",
+      "kind": "gauge",
+      "max": 100,
+      "min": 0,
+      "startAngle": 225,
+      "sweep": 270,
+      "thickness": 14,
+      "unit": "",
+      "w": 150,
+      "x": 430,
+      "y": 70
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "mem/used_percent",
+        "stat": "now"
+      },
+      "color": "#e8e8e8",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 18
+      },
+      "h": 30,
+      "id": "mem_label",
+      "kind": "text",
+      "text": "RAM {value}{unit}",
+      "w": 150,
+      "x": 430,
+      "y": 230
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "uptime/text",
+        "stat": "now"
+      },
+      "color": "#a0a8b0",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 22
+      },
+      "h": 36,
+      "id": "uptime",
+      "kind": "text",
+      "text": "Up {value}",
+      "w": 760,
+      "x": 20,
+      "y": 300
+    }
+  ],
+  "name": "Starter",
+  "width": 800
+}

@@ -47,7 +47,7 @@ Built as a normal borderless window, moved and resized by KWin (see `decisions.m
 
 Exit: the profile is visible on the desktop, placed correctly, and updates live.
 
-## Phase 4: Editor (built 2026-11-29, the user chose the full version 4.2; waiting for the user to test it)
+## Phase 4: Editor (built 2026-11-29, the user chose the full version 4.2; tested by the user; the panel changes only on save)
 
 - Depends on decision 4. Either our own editor (minimal first: add items, move, edit properties, save), or the browser approach.
 - Undo and redo.
@@ -61,7 +61,7 @@ Exit: a profile can be made and changed without editing files by hand.
 
 Exit: a USB panel shows a profile on this machine.
 
-## Phase 6: Home Assistant (built 2026-11-29: entities as sensors, quick-action buttons; tested against a fake server, not yet against a real instance)
+## Phase 6: Home Assistant (built 2026-11-29: entities as sensors, quick-action buttons, token in KWallet, settings dialog; tested against a fake server and used with a real instance by the user)
 
 - Discovery (REST and registry WebSocket), `subscribe_entities` live state, dirty-value push into the sensor model.
 - Entities usable as sensors and text in a profile.
@@ -69,7 +69,7 @@ Exit: a USB panel shows a profile on this machine.
 
 Exit: a profile shows a Home Assistant value that updates live.
 
-## Phase 7: Packaging and polish
+## Phase 7: Packaging and polish (in progress: install.sh and uninstall.sh, menu entry and icon, starter profile, README; to do: release)
 
 - Install script (as in HASS Companion), menu entry, autostart setting.
 - README, licence and disclaimer, release.
