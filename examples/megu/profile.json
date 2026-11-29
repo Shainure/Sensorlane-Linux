@@ -1,1635 +1,1635 @@
 {
-    "background": "#1a1c1e",
-    "backgroundFit": "stretch",
-    "backgroundImage": "~/Projects/InfoPanel/port/examples/megu/Panel M.png",
-    "format": "sensorlane.profile/1",
-    "height": 480,
-    "items": [
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/k10temp@0000:00:18.3/temp1",
-                "stat": "now"
-            },
-            "color": "#8b0000",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 46.550000000000004
-            },
-            "h": 74.48,
-            "id": "CPU_Tctl_Tdie_Shadow",
-            "kind": "text",
-            "name": "CPU (Tctl/Tdie) Shadow",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 59,
-            "y": 76
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/k10temp@0000:00:18.3/temp1",
-                "stat": "now"
-            },
-            "color": "#d3d3d3",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 46.550000000000004
-            },
-            "h": 75,
-            "id": "CPU_Tctl_Tdie",
-            "kind": "text",
-            "name": "CPU (Tctl/Tdie)",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 64,
-            "y": 49
-        },
-        {
-            "area": false,
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/total",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#e40309",
-            "h": 24,
-            "id": "CPU_Total",
-            "kind": "graph",
-            "max": 100,
-            "min": 0,
-            "name": "CPU Total",
-            "unit": "",
-            "w": 140,
-            "x": 30,
-            "y": 163
-        },
-        {
-            "align": "left",
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 22.61
-            },
-            "h": 36.176,
-            "id": "Load",
-            "kind": "text",
-            "name": "Load",
-            "text": "Load",
-            "w": 130,
-            "x": 27,
-            "y": 163
-        },
-        {
-            "align": "right",
-            "binding": {
-                "key": "cpu/total",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 22.61
-            },
-            "h": 36.176,
-            "id": "Load_2",
-            "kind": "text",
-            "name": "Load",
-            "text": "{value}{unit}",
-            "w": 140,
-            "x": 30,
-            "y": 163
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpufreq/avg",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "Clock_Cores_Average",
-            "kind": "text",
-            "name": "Clock Cores (Average)",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 80,
-            "y": 200
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/nct6799@nct6775.656/in2",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "Voltage_VDDCR_SOC",
-            "kind": "text",
-            "name": "Voltage VDDCR_SOC",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 80,
-            "y": 245
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "mem/used_percent",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "RAM_Load",
-            "kind": "text",
-            "name": "RAM Load",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 80,
-            "y": 285
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/nct6799@nct6775.656/fan1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "TOP_Fan",
-            "kind": "text",
-            "name": "TOP Fan",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 80,
-            "y": 325
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/nct6799@nct6775.656/fan2",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "Side_back_fans",
-            "kind": "text",
-            "name": "Side/back fans",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 80,
-            "y": 365
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/nct6799@nct6775.656/fan3",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "BOT_Fans",
-            "kind": "text",
-            "name": "BOT Fans",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 80,
-            "y": 405
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "power/cpu_package",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "CPU_Package_Power",
-            "kind": "text",
-            "name": "CPU Package Power",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 80,
-            "y": 445
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "cpu/core0",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_0_T0_Usage",
-            "kind": "text",
-            "name": "Core 0 T0 Usage",
-            "text": "{value}",
-            "w": 20,
-            "x": 185,
-            "y": 460
-        },
-        {
-            "background": "#ffa2a4",
-            "binding": {
-                "key": "cpu/core0",
-                "stat": "now"
-            },
-            "borderWidth": 1.5,
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_0_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 0 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 184,
-            "y": 409
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "cpu/core8",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_0_T1_Usage",
-            "kind": "text",
-            "name": "Core 0 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 210,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core8",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_0_T1_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 0 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 210,
-            "y": 410
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "cpu/core1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_1_T0_Usage",
-            "kind": "text",
-            "name": "Core 1 T0 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 235,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core1",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_1_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 1 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 235,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core9",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_1_T1_Usage",
-            "kind": "text",
-            "name": "Core 1 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 260,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core9",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_1_T1_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 1 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 260,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core2",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_2_T0_Usage",
-            "kind": "text",
-            "name": "Core 2 T0 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 285,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core2",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_2_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 2 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 285,
-            "y": 410
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core10",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_2_T1_Usage",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 2 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 310,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core10",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_2_T1_Usage_2",
-            "kind": "text",
-            "name": "Core 2 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 310,
-            "y": 460
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core3",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_3_T0_Usage",
-            "kind": "text",
-            "name": "Core 3 T0 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 335,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core3",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_3_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 3 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 335,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core11",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_3_T1_Usage",
-            "kind": "text",
-            "name": "Core 3 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 360,
-            "y": 460
-        },
-        {
-            "background": "#00919d0d",
-            "binding": {
-                "key": "cpu/core11",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_3_T1_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 3 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 360,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core4",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_4_T0_Usage",
-            "kind": "text",
-            "name": "Core 4 T0 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 385,
-            "y": 460
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core12",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_4_T1_Usage",
-            "kind": "text",
-            "name": "Core 4 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 410,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core4",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_4_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 4 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 385,
-            "y": 410
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core12",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_4_T1_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 4 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 410,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core5",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_5_T0_Usage",
-            "kind": "text",
-            "name": "Core 5 T0 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 435,
-            "y": 460
-        },
-        {
-            "background": "#00171b78",
-            "binding": {
-                "key": "cpu/core5",
-                "stat": "now"
-            },
-            "border": "#ff0a0a",
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_5_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 5 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 435,
-            "y": 408
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core13",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_5_T1_Usage",
-            "kind": "text",
-            "name": "Core 5 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 460,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core13",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_5_T1_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 5 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 460,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core6",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_6_T0_Usage",
-            "kind": "text",
-            "name": "Core 6 T0 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 485,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core6",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_6_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 6 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 485,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core14",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_6_T1_Usage",
-            "kind": "text",
-            "name": "Core 6 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 510,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core14",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_6_T1_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 6 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 510,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core7",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_7_T0_Usage",
-            "kind": "text",
-            "name": "Core 7 T0 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 535,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core7",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_7_T0_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 7 T0 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 535,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "cpu/core15",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "Core_7_T1_Usage",
-            "kind": "text",
-            "name": "Core 7 T1 Usage",
-            "text": "{value}{unit}",
-            "w": 20,
-            "x": 560,
-            "y": 460
-        },
-        {
-            "background": "#00000000",
-            "binding": {
-                "key": "cpu/core15",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#800000",
-            "h": 50,
-            "id": "Core_7_T1_Usage_2",
-            "kind": "bar",
-            "max": 100,
-            "min": 0,
-            "name": "Core 7 T1 Usage",
-            "radius": 0,
-            "unit": "",
-            "vertical": true,
-            "w": 20,
-            "x": 560,
-            "y": 410
-        },
-        {
-            "align": "left",
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "------_HDD_-------",
-            "kind": "text",
-            "name": "------ HDD -------",
-            "text": "------ HDD -------",
-            "visible": false,
-            "w": 200,
-            "x": 0,
-            "y": -15
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "disk/nvme1n1/busy_percent",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 15.96
-            },
-            "h": 25.536,
-            "id": "Disk_C",
-            "kind": "text",
-            "name": "Disk C",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 264,
-            "y": 10
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "smart/nvme1n1/life_remaining",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 14.63
-            },
-            "h": 23.408,
-            "id": "Drive_Remaining_Life",
-            "kind": "text",
-            "name": "Drive Remaining Life",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 249,
-            "y": 45
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "hwmon/nvme@0000:04:00.0/temp1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 14.63
-            },
-            "h": 23.408,
-            "id": "Drive_Temperature",
-            "kind": "text",
-            "name": "Drive Temperature",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 284,
-            "y": 45
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "disk/sdb/busy_percent",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 15.96
-            },
-            "h": 25.536,
-            "id": "Disk_V",
-            "kind": "text",
-            "name": "Disk V",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 329,
-            "y": 10
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "hwmon/drivetemp@0000:0e:00.0~ata2/temp1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 14.63
-            },
-            "h": 23.408,
-            "id": "Drive_Temperature_2",
-            "kind": "text",
-            "name": "Drive Temperature",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 329,
-            "y": 45
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "disk/sda/busy_percent",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 15.96
-            },
-            "h": 25.536,
-            "id": "Disk_S_T",
-            "kind": "text",
-            "name": "Disk S/T",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 393,
-            "y": 10
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "hwmon/drivetemp@0000:0e:00.0~ata1/temp1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 14.63
-            },
-            "h": 23.408,
-            "id": "Drive_Temperature_3",
-            "kind": "text",
-            "name": "Drive Temperature",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 393,
-            "y": 45
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "disk/nvme2n1/busy_percent",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 15.96
-            },
-            "h": 25.536,
-            "id": "Disk_R",
-            "kind": "text",
-            "name": "Disk R",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 458,
-            "y": 10
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "smart/nvme2n1/life_remaining",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 14.63
-            },
-            "h": 23.408,
-            "id": "Drive_Remaining_Life_2",
-            "kind": "text",
-            "name": "Drive Remaining Life",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 443,
-            "y": 45
-        },
-        {
-            "align": "center",
-            "binding": {
-                "key": "hwmon/nvme@0000:0f:00.0/temp1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 14.63
-            },
-            "h": 23.408,
-            "id": "Drive_Temperature_4",
-            "kind": "text",
-            "name": "Drive Temperature",
-            "text": "{value}{unit}",
-            "w": 28,
-            "x": 473,
-            "y": 45
-        },
-        {
-            "align": "left",
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 13.3
-            },
-            "h": 21.28,
-            "id": "------_GPU_-------",
-            "kind": "text",
-            "name": "------ GPU -------",
-            "text": "------ GPU -------",
-            "visible": false,
-            "w": 200,
-            "x": 0,
-            "y": -15
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/temp1",
-                "stat": "now"
-            },
-            "color": "#8b0000",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 46.550000000000004
-            },
-            "h": 74.48,
-            "id": "GPU_Temperature",
-            "kind": "text",
-            "name": "GPU Temperature",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 613,
-            "y": 72
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/temp1",
-                "stat": "now"
-            },
-            "color": "#c0c0c0",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 46.550000000000004
-            },
-            "h": 74.48,
-            "id": "GPU_Temperature_2",
-            "kind": "text",
-            "name": "GPU Temperature",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 611,
-            "y": 70
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/temp2",
-                "stat": "now"
-            },
-            "color": "#c0c0c0",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU_Hot_Spot_Temperature",
-            "kind": "text",
-            "name": "GPU Hot Spot Temperature",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 656,
-            "y": 110
-        },
-        {
-            "area": false,
-            "background": "#00000000",
-            "binding": {
-                "key": "gpu/0000:03:00.0/busy_percent",
-                "stat": "now"
-            },
-            "decimals": 1,
-            "fill": "#e80005",
-            "h": 24,
-            "id": "GPU_Utilization",
-            "kind": "graph",
-            "max": 100,
-            "min": 0,
-            "name": "GPU Utilization",
-            "unit": "",
-            "w": 180,
-            "x": 590,
-            "y": 165
-        },
-        {
-            "align": "left",
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 22.61
-            },
-            "h": 36.176,
-            "id": "Load_3",
-            "kind": "text",
-            "name": "Load",
-            "text": "Load",
-            "w": 180,
-            "x": 590,
-            "y": 163
-        },
-        {
-            "align": "right",
-            "binding": {
-                "key": "gpu/0000:03:00.0/busy_percent",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 22.61
-            },
-            "h": 36.176,
-            "id": "GPU_Utilization_2",
-            "kind": "text",
-            "name": "GPU Utilization",
-            "text": "{value}{unit}",
-            "w": 180,
-            "x": 590,
-            "y": 163
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/freq1",
-                "stat": "now"
-            },
-            "color": "#8b0000",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU_Clock",
-            "kind": "text",
-            "name": "GPU Clock",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 662,
-            "y": 207
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/freq1",
-                "stat": "now"
-            },
-            "color": "#f5f5f5",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU_Clock_2",
-            "kind": "text",
-            "name": "GPU Clock",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 660,
-            "y": 205
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/in0",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU_Voltage",
-            "kind": "text",
-            "name": "GPU Voltage",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 660,
-            "y": 245
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "gpu/0000:03:00.0/vram_used_gib",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU_Memory_Used",
-            "kind": "text",
-            "name": "GPU Memory Used",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 660,
-            "y": 285
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/freq2",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU_Memory_Clock",
-            "kind": "text",
-            "name": "GPU Memory Clock",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 660,
-            "y": 325
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/nct6799@nct6775.656/fan4",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "Pump_FAN",
-            "kind": "text",
-            "name": "Pump FAN",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 660,
-            "y": 365
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/fan1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU",
-            "kind": "text",
-            "name": "GPU",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 660,
-            "y": 405
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "hwmon/amdgpu@0000:03:00.0/power1",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 19.950000000000003
-            },
-            "h": 31.920000000000005,
-            "id": "GPU_Power",
-            "kind": "text",
-            "name": "GPU Power",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 660,
-            "y": 445
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "clock/time",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": true,
-                "family": "Inter",
-                "size": 17.29
-            },
-            "h": 27.664,
-            "id": "Time",
-            "kind": "text",
-            "name": "Time",
-            "text": "{value}",
-            "w": 200,
-            "x": 40,
-            "y": 5
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "ha/sensor.a1mini_0309ca570401688_bed_temperature",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 34.58
-            },
-            "h": 55.328,
-            "id": "Bed",
-            "kind": "text",
-            "name": "Bed",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 330,
-            "y": 330
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "ha/sensor.a1mini_0309ca570401688_nozzle_temperature",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 34.58
-            },
-            "h": 55.328,
-            "id": "nozzle",
-            "kind": "text",
-            "name": "nozzle",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 330,
-            "y": 280
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "ha/sensor.a1mini_0309ca570401688_print_progress",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 34.58
-            },
-            "h": 55.328,
-            "id": "progress",
-            "kind": "text",
-            "name": "progress",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 330,
-            "y": 180
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "ha/sensor.a1mini_0309ca570401688_remaining_time",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 34.58
-            },
-            "h": 55.328,
-            "id": "Remaining",
-            "kind": "text",
-            "name": "Remaining:",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 330,
-            "y": 230
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "ha/sensor.a1mini_0309ca570401688_current_layer",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 34.58
-            },
-            "h": 55.328,
-            "id": "layer",
-            "kind": "text",
-            "name": "layer",
-            "text": "{value}",
-            "w": 160,
-            "x": 330,
-            "y": 130
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "ha/sensor.a1mini_0309ca570401688_total_layer_count",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 34.58
-            },
-            "h": 55.328,
-            "id": "item",
-            "kind": "text",
-            "name": "/",
-            "text": "/ {value}",
-            "w": 160,
-            "x": 392,
-            "y": 130
-        },
-        {
-            "align": "left",
-            "binding": {
-                "key": "ha/input_number.target_vane_angle",
-                "stat": "now"
-            },
-            "color": "#ffffff",
-            "font": {
-                "bold": false,
-                "family": "Inter",
-                "size": 34.58
-            },
-            "h": 55.328,
-            "id": "Target_Vane_Angle",
-            "kind": "text",
-            "name": "Target Vane Angle",
-            "text": "{value}{unit}",
-            "w": 160,
-            "x": 330,
-            "y": 380
-        }
-    ],
-    "name": "Megu red",
-    "width": 800
+  "background": "#1a1c1e",
+  "backgroundFit": "stretch",
+  "backgroundImage": "Panel M.png",
+  "format": "sensorlane.profile/1",
+  "height": 480,
+  "items": [
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/k10temp@0000:00:18.3/temp1",
+        "stat": "now"
+      },
+      "color": "#8b0000",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 46.550000000000004
+      },
+      "h": 74.48,
+      "id": "CPU_Tctl_Tdie_Shadow",
+      "kind": "text",
+      "name": "CPU (Tctl/Tdie) Shadow",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 59,
+      "y": 76
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/k10temp@0000:00:18.3/temp1",
+        "stat": "now"
+      },
+      "color": "#d3d3d3",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 46.550000000000004
+      },
+      "h": 75,
+      "id": "CPU_Tctl_Tdie",
+      "kind": "text",
+      "name": "CPU (Tctl/Tdie)",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 64,
+      "y": 49
+    },
+    {
+      "area": false,
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/total",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#e40309",
+      "h": 24,
+      "id": "CPU_Total",
+      "kind": "graph",
+      "max": 100,
+      "min": 0,
+      "name": "CPU Total",
+      "unit": "",
+      "w": 140,
+      "x": 30,
+      "y": 163
+    },
+    {
+      "align": "left",
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 22.61
+      },
+      "h": 36.176,
+      "id": "Load",
+      "kind": "text",
+      "name": "Load",
+      "text": "Load",
+      "w": 130,
+      "x": 27,
+      "y": 163
+    },
+    {
+      "align": "right",
+      "binding": {
+        "key": "cpu/total",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 22.61
+      },
+      "h": 36.176,
+      "id": "Load_2",
+      "kind": "text",
+      "name": "Load",
+      "text": "{value}{unit}",
+      "w": 140,
+      "x": 30,
+      "y": 163
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpufreq/avg",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "Clock_Cores_Average",
+      "kind": "text",
+      "name": "Clock Cores (Average)",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 80,
+      "y": 200
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/nct6799@nct6775.656/in2",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "Voltage_VDDCR_SOC",
+      "kind": "text",
+      "name": "Voltage VDDCR_SOC",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 80,
+      "y": 245
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "mem/used_percent",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "RAM_Load",
+      "kind": "text",
+      "name": "RAM Load",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 80,
+      "y": 285
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/nct6799@nct6775.656/fan1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "TOP_Fan",
+      "kind": "text",
+      "name": "TOP Fan",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 80,
+      "y": 325
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/nct6799@nct6775.656/fan2",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "Side_back_fans",
+      "kind": "text",
+      "name": "Side/back fans",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 80,
+      "y": 365
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/nct6799@nct6775.656/fan3",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "BOT_Fans",
+      "kind": "text",
+      "name": "BOT Fans",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 80,
+      "y": 405
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "power/cpu_package",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "CPU_Package_Power",
+      "kind": "text",
+      "name": "CPU Package Power",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 80,
+      "y": 445
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "cpu/core0",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_0_T0_Usage",
+      "kind": "text",
+      "name": "Core 0 T0 Usage",
+      "text": "{value}",
+      "w": 20,
+      "x": 185,
+      "y": 460
+    },
+    {
+      "background": "#ffa2a4",
+      "binding": {
+        "key": "cpu/core0",
+        "stat": "now"
+      },
+      "borderWidth": 1.5,
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_0_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 0 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 184,
+      "y": 409
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "cpu/core8",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_0_T1_Usage",
+      "kind": "text",
+      "name": "Core 0 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 210,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core8",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_0_T1_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 0 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 210,
+      "y": 410
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "cpu/core1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_1_T0_Usage",
+      "kind": "text",
+      "name": "Core 1 T0 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 235,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core1",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_1_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 1 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 235,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core9",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_1_T1_Usage",
+      "kind": "text",
+      "name": "Core 1 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 260,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core9",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_1_T1_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 1 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 260,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core2",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_2_T0_Usage",
+      "kind": "text",
+      "name": "Core 2 T0 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 285,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core2",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_2_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 2 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 285,
+      "y": 410
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core10",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_2_T1_Usage",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 2 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 310,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core10",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_2_T1_Usage_2",
+      "kind": "text",
+      "name": "Core 2 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 310,
+      "y": 460
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core3",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_3_T0_Usage",
+      "kind": "text",
+      "name": "Core 3 T0 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 335,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core3",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_3_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 3 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 335,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core11",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_3_T1_Usage",
+      "kind": "text",
+      "name": "Core 3 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 360,
+      "y": 460
+    },
+    {
+      "background": "#00919d0d",
+      "binding": {
+        "key": "cpu/core11",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_3_T1_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 3 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 360,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core4",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_4_T0_Usage",
+      "kind": "text",
+      "name": "Core 4 T0 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 385,
+      "y": 460
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core12",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_4_T1_Usage",
+      "kind": "text",
+      "name": "Core 4 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 410,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core4",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_4_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 4 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 385,
+      "y": 410
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core12",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_4_T1_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 4 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 410,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core5",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_5_T0_Usage",
+      "kind": "text",
+      "name": "Core 5 T0 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 435,
+      "y": 460
+    },
+    {
+      "background": "#00171b78",
+      "binding": {
+        "key": "cpu/core5",
+        "stat": "now"
+      },
+      "border": "#ff0a0a",
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_5_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 5 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 435,
+      "y": 408
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core13",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_5_T1_Usage",
+      "kind": "text",
+      "name": "Core 5 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 460,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core13",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_5_T1_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 5 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 460,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core6",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_6_T0_Usage",
+      "kind": "text",
+      "name": "Core 6 T0 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 485,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core6",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_6_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 6 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 485,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core14",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_6_T1_Usage",
+      "kind": "text",
+      "name": "Core 6 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 510,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core14",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_6_T1_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 6 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 510,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core7",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_7_T0_Usage",
+      "kind": "text",
+      "name": "Core 7 T0 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 535,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core7",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_7_T0_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 7 T0 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 535,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "cpu/core15",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "Core_7_T1_Usage",
+      "kind": "text",
+      "name": "Core 7 T1 Usage",
+      "text": "{value}{unit}",
+      "w": 20,
+      "x": 560,
+      "y": 460
+    },
+    {
+      "background": "#00000000",
+      "binding": {
+        "key": "cpu/core15",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#800000",
+      "h": 50,
+      "id": "Core_7_T1_Usage_2",
+      "kind": "bar",
+      "max": 100,
+      "min": 0,
+      "name": "Core 7 T1 Usage",
+      "radius": 0,
+      "unit": "",
+      "vertical": true,
+      "w": 20,
+      "x": 560,
+      "y": 410
+    },
+    {
+      "align": "left",
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "------_HDD_-------",
+      "kind": "text",
+      "name": "------ HDD -------",
+      "text": "------ HDD -------",
+      "visible": false,
+      "w": 200,
+      "x": 0,
+      "y": -15
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "disk/nvme1n1/busy_percent",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 15.96
+      },
+      "h": 25.536,
+      "id": "Disk_C",
+      "kind": "text",
+      "name": "Disk C",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 264,
+      "y": 10
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "smart/nvme1n1/life_remaining",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 14.63
+      },
+      "h": 23.408,
+      "id": "Drive_Remaining_Life",
+      "kind": "text",
+      "name": "Drive Remaining Life",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 249,
+      "y": 45
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "hwmon/nvme@0000:04:00.0/temp1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 14.63
+      },
+      "h": 23.408,
+      "id": "Drive_Temperature",
+      "kind": "text",
+      "name": "Drive Temperature",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 284,
+      "y": 45
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "disk/sdb/busy_percent",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 15.96
+      },
+      "h": 25.536,
+      "id": "Disk_V",
+      "kind": "text",
+      "name": "Disk V",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 329,
+      "y": 10
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "hwmon/drivetemp@0000:0e:00.0~ata2/temp1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 14.63
+      },
+      "h": 23.408,
+      "id": "Drive_Temperature_2",
+      "kind": "text",
+      "name": "Drive Temperature",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 329,
+      "y": 45
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "disk/sda/busy_percent",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 15.96
+      },
+      "h": 25.536,
+      "id": "Disk_S_T",
+      "kind": "text",
+      "name": "Disk S/T",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 393,
+      "y": 10
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "hwmon/drivetemp@0000:0e:00.0~ata1/temp1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 14.63
+      },
+      "h": 23.408,
+      "id": "Drive_Temperature_3",
+      "kind": "text",
+      "name": "Drive Temperature",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 393,
+      "y": 45
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "disk/nvme2n1/busy_percent",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 15.96
+      },
+      "h": 25.536,
+      "id": "Disk_R",
+      "kind": "text",
+      "name": "Disk R",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 458,
+      "y": 10
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "smart/nvme2n1/life_remaining",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 14.63
+      },
+      "h": 23.408,
+      "id": "Drive_Remaining_Life_2",
+      "kind": "text",
+      "name": "Drive Remaining Life",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 443,
+      "y": 45
+    },
+    {
+      "align": "center",
+      "binding": {
+        "key": "hwmon/nvme@0000:0f:00.0/temp1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 14.63
+      },
+      "h": 23.408,
+      "id": "Drive_Temperature_4",
+      "kind": "text",
+      "name": "Drive Temperature",
+      "text": "{value}{unit}",
+      "w": 28,
+      "x": 473,
+      "y": 45
+    },
+    {
+      "align": "left",
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 13.3
+      },
+      "h": 21.28,
+      "id": "------_GPU_-------",
+      "kind": "text",
+      "name": "------ GPU -------",
+      "text": "------ GPU -------",
+      "visible": false,
+      "w": 200,
+      "x": 0,
+      "y": -15
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/temp1",
+        "stat": "now"
+      },
+      "color": "#8b0000",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 46.550000000000004
+      },
+      "h": 74.48,
+      "id": "GPU_Temperature",
+      "kind": "text",
+      "name": "GPU Temperature",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 613,
+      "y": 72
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/temp1",
+        "stat": "now"
+      },
+      "color": "#c0c0c0",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 46.550000000000004
+      },
+      "h": 74.48,
+      "id": "GPU_Temperature_2",
+      "kind": "text",
+      "name": "GPU Temperature",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 611,
+      "y": 70
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/temp2",
+        "stat": "now"
+      },
+      "color": "#c0c0c0",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU_Hot_Spot_Temperature",
+      "kind": "text",
+      "name": "GPU Hot Spot Temperature",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 656,
+      "y": 110
+    },
+    {
+      "area": false,
+      "background": "#00000000",
+      "binding": {
+        "key": "gpu/0000:03:00.0/busy_percent",
+        "stat": "now"
+      },
+      "decimals": 1,
+      "fill": "#e80005",
+      "h": 24,
+      "id": "GPU_Utilization",
+      "kind": "graph",
+      "max": 100,
+      "min": 0,
+      "name": "GPU Utilization",
+      "unit": "",
+      "w": 180,
+      "x": 590,
+      "y": 165
+    },
+    {
+      "align": "left",
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 22.61
+      },
+      "h": 36.176,
+      "id": "Load_3",
+      "kind": "text",
+      "name": "Load",
+      "text": "Load",
+      "w": 180,
+      "x": 590,
+      "y": 163
+    },
+    {
+      "align": "right",
+      "binding": {
+        "key": "gpu/0000:03:00.0/busy_percent",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 22.61
+      },
+      "h": 36.176,
+      "id": "GPU_Utilization_2",
+      "kind": "text",
+      "name": "GPU Utilization",
+      "text": "{value}{unit}",
+      "w": 180,
+      "x": 590,
+      "y": 163
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/freq1",
+        "stat": "now"
+      },
+      "color": "#8b0000",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU_Clock",
+      "kind": "text",
+      "name": "GPU Clock",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 662,
+      "y": 207
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/freq1",
+        "stat": "now"
+      },
+      "color": "#f5f5f5",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU_Clock_2",
+      "kind": "text",
+      "name": "GPU Clock",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 660,
+      "y": 205
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/in0",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU_Voltage",
+      "kind": "text",
+      "name": "GPU Voltage",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 660,
+      "y": 245
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "gpu/0000:03:00.0/vram_used_gib",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU_Memory_Used",
+      "kind": "text",
+      "name": "GPU Memory Used",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 660,
+      "y": 285
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/freq2",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU_Memory_Clock",
+      "kind": "text",
+      "name": "GPU Memory Clock",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 660,
+      "y": 325
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/nct6799@nct6775.656/fan4",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "Pump_FAN",
+      "kind": "text",
+      "name": "Pump FAN",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 660,
+      "y": 365
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/fan1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU",
+      "kind": "text",
+      "name": "GPU",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 660,
+      "y": 405
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "hwmon/amdgpu@0000:03:00.0/power1",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 19.950000000000003
+      },
+      "h": 31.920000000000005,
+      "id": "GPU_Power",
+      "kind": "text",
+      "name": "GPU Power",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 660,
+      "y": 445
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "clock/time",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": true,
+        "family": "Inter",
+        "size": 17.29
+      },
+      "h": 27.664,
+      "id": "Time",
+      "kind": "text",
+      "name": "Time",
+      "text": "{value}",
+      "w": 200,
+      "x": 40,
+      "y": 5
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "ha/sensor.a1mini_0309ca570401688_bed_temperature",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 34.58
+      },
+      "h": 55.328,
+      "id": "Bed",
+      "kind": "text",
+      "name": "Bed",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 330,
+      "y": 330
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "ha/sensor.a1mini_0309ca570401688_nozzle_temperature",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 34.58
+      },
+      "h": 55.328,
+      "id": "nozzle",
+      "kind": "text",
+      "name": "nozzle",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 330,
+      "y": 280
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "ha/sensor.a1mini_0309ca570401688_print_progress",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 34.58
+      },
+      "h": 55.328,
+      "id": "progress",
+      "kind": "text",
+      "name": "progress",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 330,
+      "y": 180
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "ha/sensor.a1mini_0309ca570401688_remaining_time",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 34.58
+      },
+      "h": 55.328,
+      "id": "Remaining",
+      "kind": "text",
+      "name": "Remaining:",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 330,
+      "y": 230
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "ha/sensor.a1mini_0309ca570401688_current_layer",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 34.58
+      },
+      "h": 55.328,
+      "id": "layer",
+      "kind": "text",
+      "name": "layer",
+      "text": "{value}",
+      "w": 160,
+      "x": 330,
+      "y": 130
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "ha/sensor.a1mini_0309ca570401688_total_layer_count",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 34.58
+      },
+      "h": 55.328,
+      "id": "item",
+      "kind": "text",
+      "name": "/",
+      "text": "/ {value}",
+      "w": 160,
+      "x": 392,
+      "y": 130
+    },
+    {
+      "align": "left",
+      "binding": {
+        "key": "ha/input_number.target_vane_angle",
+        "stat": "now"
+      },
+      "color": "#ffffff",
+      "font": {
+        "bold": false,
+        "family": "Inter",
+        "size": 34.58
+      },
+      "h": 55.328,
+      "id": "Target_Vane_Angle",
+      "kind": "text",
+      "name": "Target Vane Angle",
+      "text": "{value}{unit}",
+      "w": 160,
+      "x": 330,
+      "y": 380
+    }
+  ],
+  "name": "Megu red",
+  "width": 800
 }

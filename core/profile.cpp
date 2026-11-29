@@ -328,6 +328,14 @@ bool saveProfile(const QString &path, const Profile &profile, QString &error)
         error = QStringLiteral("cannot write %1").arg(path);
         return false;
     }
-    file.write(profileToJson(profile));
+    // A picture inside the profile's folder is saved as a relative path, so the folder can be moved as a whole.
+    Profile out = profile;
+    if (!out.backgroundImage.isEmpty()) {
+        const QDir dir(QFileInfo(path).absoluteDir());
+        const QString relative = dir.relativeFilePath(out.backgroundImage);
+        if (!relative.startsWith(QLatin1String("../")) && QFileInfo(relative).isRelative())
+            out.backgroundImage = relative;
+    }
+    file.write(profileToJson(out));
     return true;
 }
