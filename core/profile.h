@@ -8,6 +8,7 @@
 #include <QByteArray>
 #include <QColor>
 #include <QList>
+#include <QPointF>
 #include <QRectF>
 #include <QSet>
 #include <QString>
@@ -26,6 +27,7 @@ struct Item
 {
     QString id;      // unique in the profile, [A-Za-z0-9_-]
     QString name;    // for people
+    QString group;   // the group this item is listed under in the editor (empty: none). Display only.
     ItemKind kind = ItemKind::Text;
     QRectF rect;
     bool visible = true;
@@ -60,6 +62,10 @@ struct Item
     double startAngle = 225;
     double sweep = 270;
     double thickness = 10;
+
+    // Text: a shadow drawn under the text, offset by shadowOffset (pixels). An invalid shadowColor means no shadow.
+    QPointF shadowOffset;
+    QColor shadowColor;
 
     // Bar: fills from the bottom up when set (a bar taller than it is wide is drawn this way).
     bool vertical = false;

@@ -15,6 +15,9 @@
 
 #include <functional>
 
+class QTreeWidget;
+class QLineEdit;
+class QPushButton;
 class EditorCanvas;
 class QSplitter;
 class Inspector;
@@ -36,6 +39,14 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void moveEvent(QMoveEvent *event) override;
+
+    // The window and panel sizes are saved shortly after each change, not only on close: a copy that is
+    // stopped without closing (a restart) keeps them too.
+    void saveLayoutSoon();
+    void saveLayout();
+    QTimer m_layoutSave;
 
 private:
     void buildMenus();
@@ -77,7 +88,16 @@ private:
     Feed &m_feed;  // the app's one feed: the same readings as the panel
     Document m_doc;
     EditorCanvas *m_canvas;
-    QListWidget *m_layers;
+    QTreeWidget *m_layers = nullptr;   // the items, grouped: a group row opens and closes
+    QLineEdit *m_filter = nullptr;
+    QPushButton *m_group = nullptr;
+    QPushButton *m_ungroup = nullptr;
+    QSet<QString> m_collapsed;          // the groups that are closed
+    QStringList m_layerSignature;       // what the list was last built from
+    void rebuildLayers();
+    void groupSelected();
+    void fitAllTextWidths();
+    void setAllGroupsOpen(bool open);
     Inspector *m_inspector;
     QString m_selectedId;
     bool m_syncing = false;

@@ -22,7 +22,12 @@
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QGridLayout>
+#include "profile_edit.h"
+
 #include <QHBoxLayout>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QTreeWidget>
 #include <QIcon>
 #include <QSettings>
 #include <QLabel>
@@ -62,8 +67,30 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     // The icon shows in the taskbar (no desktop entry is installed yet, so the window's own icon is used).
     setWindowIcon(QIcon::fromTheme(QStringLiteral("document-edit"), QIcon::fromTheme(QStringLiteral("accessories-text-editor"))));
 
-    // The left panel: the layers (the front item at the top), with its buttons.
-    m_layers = new QListWidget;
+    // The left panel: the items (the front at the top), grouped, with a filter and its buttons.
+    m_layers = new QTreeWidget;
+    m_layers->setHeaderHidden(true);
+    m_layers->setRootIsDecorated(true);
+    m_filter = new QLineEdit;
+    m_filter->setPlaceholderText(tr("Filter items"));
+    auto *openAll = new QPushButton(tr("Expand all"));
+    auto *closeAll = new QPushButton(tr("Collapse all"));
+    m_group = new QPushButton(tr("Group…"));
+    m_group->setToolTip(tr("Put the selected item in a group, or move it to another group"));
+    m_ungroup = new QPushButton(tr("Ungroup"));
+    m_ungroup->setToolTip(tr("Take the selected item out of its group"));
+    connect(m_filter, &QLineEdit::textChanged, this, [this] { m_layerSignature.clear(); refreshLayers(); });
+    connect(openAll, &QPushButton::clicked, this, [this] { setAllGroupsOpen(true); });
+    connect(closeAll, &QPushButton::clicked, this, [this] { setAllGroupsOpen(false); });
+    connect(m_group, &QPushButton::clicked, this, [this] { groupSelected(); });
+    connect(m_ungroup, &QPushButton::clicked, this, [this] {
+        const int index = selectedIndex();
+        if (index < 0)
+            return;
+        Profile next = m_doc.profile();
+        next.items[index].group.clear();
+        m_doc.apply(next, tr("Ungroup"));
+    });
     // Two rows of buttons: the panel is narrow, and the preview takes the room.
     auto *layerButtons = new QGridLayout;
     auto *add = new QPushButton(tr("Add"));  // a push button like the others, so all five are the same size
@@ -93,10 +120,19 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     layerButtons->addWidget(del, 0, 2);
     layerButtons->addWidget(up, 1, 0);
     layerButtons->addWidget(down, 1, 1);
+    auto *groupRow = new QHBoxLayout;
+    groupRow->addWidget(openAll);
+    groupRow->addWidget(closeAll);
+    auto *groupButtons = new QHBoxLayout;
+    groupButtons->addWidget(m_group);
+    groupButtons->addWidget(m_ungroup);
     auto *left = new QWidget;
     auto *leftLayout = new QVBoxLayout(left);
     leftLayout->addWidget(new QLabel(tr("Items (front at top)")));
+    leftLayout->addWidget(m_filter);
+    leftLayout->addLayout(groupRow);
     leftLayout->addWidget(m_layers, 1);
+    leftLayout->addLayout(groupButtons);
     leftLayout->addLayout(layerButtons);
     connect(up, &QPushButton::clicked, this, [this] { moveSelected(+1); });
     connect(down, &QPushButton::clicked, this, [this] { moveSelected(-1); });
@@ -124,6 +160,10 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     m_splitter->setStretchFactor(1, 1);
     m_splitter->setSizes({180, 800, 300});
     setCentralWidget(m_splitter);
+    m_layoutSave.setSingleShot(true);
+    m_layoutSave.setInterval(400);
+    connect(&m_layoutSave, &QTimer::timeout, this, [this] { saveLayout(); });
+    connect(m_splitter, &QSplitter::splitterMoved, this, [this] { saveLayoutSoon(); });
 
     // The window size and the splitter's sizes are remembered (~/.config/sensorlane/editor.conf).
     {
@@ -146,12 +186,24 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
         }
         onChanged();
     });
-    connect(m_layers, &QListWidget::currentRowChanged, this, [this](int row) {
-        if (m_syncing)
-            return;
-        const int index = m_layers->count() - 1 - row;
-        m_selectedId = index >= 0 && index < m_doc.profile().items.size() ? m_doc.profile().items.at(index).id : QString();
+    connect(m_layers, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *current) {
+        if (m_syncing || !current || current->data(0, Qt::UserRole).isNull())
+            return;  // a group row is not an item: it only opens and closes
+        m_selectedId = current->data(0, Qt::UserRole).toString();
         onChanged();
+    });
+    connect(m_layers, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *item, int) {
+        if (m_syncing || !item->data(0, Qt::UserRole).isNull())
+            return;
+        const QString group = item->data(0, Qt::UserRole + 1).toString();
+        if (item->isExpanded())
+            m_layers->collapseItem(item);
+        else
+            m_layers->expandItem(item);
+        if (item->isExpanded())
+            m_collapsed.remove(group);
+        else
+            m_collapsed.insert(group);
     });
 
     connect(m_canvas, &EditorCanvas::selectionChanged, this, [this](int index) {
@@ -217,6 +269,7 @@ void EditorWindow::buildMenus()
     edit->addSeparator();
     edit->addAction(tr("Duplicate"), QKeySequence(QStringLiteral("Ctrl+D")), this, [this] { duplicateSelected(); });
     edit->addAction(tr("Delete"), QKeySequence::Delete, this, [this] { deleteSelected(); });
+    edit->addAction(tr("Fit all text widths"), this, [this] { fitAllTextWidths(); });
     edit->addAction(tr("Bring forward"), QKeySequence(QStringLiteral("Ctrl+]")), this, [this] { moveSelected(+1); });
     edit->addAction(tr("Send backward"), QKeySequence(QStringLiteral("Ctrl+[")), this, [this] { moveSelected(-1); });
 
@@ -296,6 +349,31 @@ EditorWindow::~EditorWindow()
 {
     // The child fields lose focus as they are destroyed: that must not apply an edit to a document already gone.
     m_closing = true;
+    m_feed.unwatch(this);  // the draft's sensors are no longer read for this window
+}
+
+void EditorWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    saveLayoutSoon();
+}
+
+void EditorWindow::moveEvent(QMoveEvent *event)
+{
+    QMainWindow::moveEvent(event);
+    saveLayoutSoon();
+}
+
+void EditorWindow::saveLayoutSoon()
+{
+    m_layoutSave.start();
+}
+
+void EditorWindow::saveLayout()
+{
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
+    settings.setValue(QStringLiteral("geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("splitter"), m_splitter->saveState());
 }
 
 void EditorWindow::closeEvent(QCloseEvent *event)
@@ -307,9 +385,7 @@ void EditorWindow::closeEvent(QCloseEvent *event)
         event->ignore();
         return;
     }
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
-    settings.setValue(QStringLiteral("geometry"), saveGeometry());
-    settings.setValue(QStringLiteral("splitter"), m_splitter->saveState());
+    saveLayout();
     event->accept();
 }
 
@@ -455,30 +531,148 @@ void EditorWindow::onChanged()
         m_selectedId.clear();
     m_canvas->setSelected(index);
     refreshLayers();
-    m_inspector->setItem(index >= 0 ? &m_doc.profile().items.at(index) : nullptr, idsExcept(index));
+    // The sensor's own unit is what the Unit field shows when no override is set.
+    QString defaultUnit;
+    if (index >= 0 && m_doc.profile().items.at(index).binding.isSet())
+        defaultUnit = m_feed.hub().info(m_doc.profile().items.at(index).binding.key).unit;
+    m_inspector->setItem(index >= 0 ? &m_doc.profile().items.at(index) : nullptr, idsExcept(index), defaultUnit);
     updateTitle();
 }
 
 void EditorWindow::refreshLayers()
 {
     const Profile &p = m_doc.profile();
-    // Rebuild the list only when its items change: a rebuild takes the focus and moves the scroll.
-    QStringList wanted;
+    // The list is rebuilt only when its items or groups change: a rebuild takes the focus and moves the scroll.
+    QStringList signature;
     for (int i = p.items.size() - 1; i >= 0; --i)
-        wanted << kindLabel(p.items.at(i));
-    QStringList shown;
-    for (int r = 0; r < m_layers->count(); ++r)
-        shown << m_layers->item(r)->text();
-    m_syncing = true;
-    if (shown != wanted) {
-        m_layers->clear();
-        m_layers->addItems(wanted);
+        signature << p.items.at(i).id + QLatin1Char('\x1f') + p.items.at(i).group + QLatin1Char('\x1f') + kindLabel(p.items.at(i))
+                  + QLatin1Char('\x1f') + m_filter->text();
+    if (signature != m_layerSignature) {
+        m_layerSignature = signature;
+        rebuildLayers();
     }
     const int index = selectedIndex();
-    const int row = index >= 0 ? p.items.size() - 1 - index : -1;
-    if (m_layers->currentRow() != row)
-        m_layers->setCurrentRow(row);
+    m_syncing = true;
+    QTreeWidgetItem *target = nullptr;
+    if (index >= 0) {
+        const QString id = p.items.at(index).id;
+        QTreeWidgetItemIterator it(m_layers);
+        while (*it && !target) {
+            if ((*it)->data(0, Qt::UserRole).toString() == id && !(*it)->data(0, Qt::UserRole).isNull())
+                target = *it;
+            ++it;
+        }
+    }
+    if (target) {
+        if (m_layers->currentItem() != target)
+            m_layers->setCurrentItem(target);
+    } else {
+        m_layers->setCurrentItem(nullptr);
+    }
     m_syncing = false;
+    m_group->setEnabled(index >= 0);
+    m_ungroup->setEnabled(index >= 0 && !p.items.at(index).group.isEmpty());
+}
+
+void EditorWindow::rebuildLayers()
+{
+    const Profile &p = m_doc.profile();
+    const QString filter = m_filter->text().trimmed();
+    m_syncing = true;
+    m_layers->clear();
+    QHash<QString, QTreeWidgetItem *> groupRows;
+    for (int i = p.items.size() - 1; i >= 0; --i) {
+        const Item &item = p.items.at(i);
+        const QString label = kindLabel(item);
+        if (!filter.isEmpty() && !label.contains(filter, Qt::CaseInsensitive)
+            && !item.group.contains(filter, Qt::CaseInsensitive) && !item.name.contains(filter, Qt::CaseInsensitive))
+            continue;
+        auto *row = new QTreeWidgetItem(QStringList{label});
+        row->setData(0, Qt::UserRole, item.id);
+        if (item.group.isEmpty()) {
+            m_layers->addTopLevelItem(row);
+            continue;
+        }
+        QTreeWidgetItem *&groupRow = groupRows[item.group];
+        if (!groupRow) {
+            // A group takes the place of its front-most item in the list.
+            groupRow = new QTreeWidgetItem(QStringList{item.group});
+            groupRow->setData(0, Qt::UserRole + 1, item.group);
+            groupRow->setFlags(Qt::ItemIsEnabled);
+            QFont bold = groupRow->font(0);
+            bold.setBold(true);
+            groupRow->setFont(0, bold);
+            m_layers->addTopLevelItem(groupRow);
+        }
+        groupRow->addChild(row);
+    }
+    // Groups are open unless closed, and open while a filter shows their items.
+    for (auto it = groupRows.constBegin(); it != groupRows.constEnd(); ++it) {
+        QTreeWidgetItem *row = it.value();
+        const bool open = !m_collapsed.contains(it.key()) || !filter.isEmpty();
+        row->setExpanded(open);
+        row->setText(0, QStringLiteral("%1  (%2)").arg(it.key()).arg(row->childCount()));
+    }
+    m_syncing = false;
+}
+
+void EditorWindow::setAllGroupsOpen(bool open)
+{
+    const Profile &p = m_doc.profile();
+    m_collapsed.clear();
+    if (!open)
+        for (const Item &item : p.items)
+            if (!item.group.isEmpty())
+                m_collapsed.insert(item.group);
+    for (int r = 0; r < m_layers->topLevelItemCount(); ++r) {
+        QTreeWidgetItem *row = m_layers->topLevelItem(r);
+        if (row->data(0, Qt::UserRole).isNull())
+            row->setExpanded(open);
+    }
+}
+
+void EditorWindow::fitAllTextWidths()
+{
+    // One undo step. A text item's unit is its override, or the sensor's unit when it has none.
+    Profile next = m_doc.profile();
+    bool changed = false;
+    for (Item &item : next.items) {
+        if (item.kind != ItemKind::Text)
+            continue;
+        const QString unit = item.showUnit && item.binding.isSet()
+                                 ? (item.unit.isEmpty() ? m_feed.hub().info(item.binding.key).unit : item.unit)
+                                 : item.unit;
+        const double width = fitTextWidth(item, unit);
+        if (item.rect.width() != width) {
+            item.rect.setWidth(width);
+            changed = true;
+        }
+    }
+    if (changed)
+        m_doc.apply(next, tr("Fit all text widths"));
+}
+
+void EditorWindow::groupSelected()
+{
+    const int index = selectedIndex();
+    if (index < 0)
+        return;
+    const Profile &p = m_doc.profile();
+    // The groups already in use are offered, so the same name is typed the same way each time.
+    QStringList existing;
+    for (const Item &item : p.items)
+        if (!item.group.isEmpty() && !existing.contains(item.group))
+            existing << item.group;
+    bool ok = false;
+    const QString name = QInputDialog::getItem(this, tr("Group"),
+                                               tr("Group name (a new name makes a new group):"),
+                                               existing, existing.indexOf(p.items.at(index).group), true, &ok).trimmed();
+    if (!ok || name.isEmpty())
+        return;
+    m_collapsed.remove(name);  // the group opens to show the item
+    Profile next = p;
+    next.items[index].group = name;
+    m_doc.apply(next, tr("Group"));
 }
 
 void EditorWindow::selectId(const QString &id)
@@ -489,6 +683,8 @@ void EditorWindow::selectId(const QString &id)
 
 void EditorWindow::renderDraft()
 {
+    // The draft may use sensors the saved profile does not: the feed reads them while the editor is open.
+    m_feed.watch(this, m_doc.profile().keys());
     showFrame(m_feed.renderWith(m_doc.profile()));
 }
 
@@ -577,7 +773,7 @@ void EditorWindow::pickEntity()
         if (info.key.startsWith(QLatin1String("ha/")))
             entities.append(info);
     }
-    SensorPicker picker(entities, false, this);
+    SensorPicker picker(nullptr, entities, false, this);
     if (picker.exec() != QDialog::Accepted || picker.key().isEmpty())
         return;
     const QString entity = picker.key().mid(3);
@@ -598,7 +794,7 @@ void EditorWindow::pickSensor()
 {
     if (m_feed.hub().catalogue().isEmpty())
         m_feed.hub().discover();
-    SensorPicker picker(m_feed.hub().catalogue(), selectedIndex() >= 0, this);
+    SensorPicker picker(&m_app, m_feed.hub().catalogue(), selectedIndex() >= 0, this);
     if (picker.exec() != QDialog::Accepted)
         return;
     if (picker.addAsNew()) {
@@ -625,7 +821,7 @@ void EditorWindow::pickSensorForNewItem(ItemKind kind)
 {
     if (m_feed.hub().catalogue().isEmpty())
         m_feed.hub().discover();
-    SensorPicker picker(m_feed.hub().catalogue(), false, this);
+    SensorPicker picker(&m_app, m_feed.hub().catalogue(), false, this);
     if (picker.exec() != QDialog::Accepted || picker.key().isEmpty())
         return;
     addItem(kind, picker.key());

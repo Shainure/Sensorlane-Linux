@@ -8,7 +8,9 @@
 
 #include <QDialog>
 
+class AppController;
 class QComboBox;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 class QTreeWidget;
@@ -18,7 +20,9 @@ class SensorPicker : public QDialog
     Q_OBJECT
 
 public:
-    SensorPicker(const QList<SensorInfo> &catalogue, bool hasSelection, QWidget *parent = nullptr);
+    // `app` is the running app: its readings fill the picker's Now column (nullptr: no values).
+    SensorPicker(AppController *app, const QList<SensorInfo> &catalogue, bool hasSelection, QWidget *parent = nullptr);
+    ~SensorPicker() override;
 
     QString key() const;          // the picked sensor's key
     ItemKind kind() const;        // the kind chosen for a new item
@@ -27,6 +31,8 @@ public:
 private:
     void filter(const QString &text);
     void accept(bool addNew);
+    void refreshValues();
+    void showDetail();
 
     QLineEdit *m_search;
     QTreeWidget *m_tree;
@@ -35,4 +41,7 @@ private:
     QPushButton *m_addNew;
     bool m_addNew_ = false;
     bool m_hasSelection = false;  // the button that closed the picker: true for "add as new"
+
+    AppController *m_app = nullptr;
+    QLabel *m_detail = nullptr;
 };

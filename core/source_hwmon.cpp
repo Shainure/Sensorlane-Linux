@@ -3,6 +3,7 @@
 // Values are scaled to °C, RPM, V, A, W, MHz and %. Written from the sysfs layout (see
 // docs/findings.md section 1); not a copy of InfoPanel's code.
 #include "sources.h"
+#include "names.h"
 
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -85,6 +86,14 @@ void HwmonSource::discover(QList<SensorInfo> &out)
             anchor += QLatin1Char('~') + tail;
         }
 
+        // The group: the device's name, with its address. A drive temperature is grouped by its port (ataN).
+        const QString shortAddress = anchor.contains(QLatin1Char('~'))
+                                         ? anchor.section(QLatin1Char('~'), 1)
+                                         : (pciAddressOf(device).isEmpty() ? anchor : pciAddressOf(device).mid(5));
+        const bool namedByDevice = chip != QLatin1String("drivetemp") && chip != QLatin1String("spd5118");
+        const QString pciName = namedByDevice && !pciAddressOf(device).isEmpty() ? pciDeviceName(pciAddressOf(device), m_fs.sys(QStringLiteral("bus/pci/devices"))) : QString();
+        const QString group = chipGroupName(chip, pciName, shortAddress);
+
         const QStringList files = m_fs.list(dir);
         for (const QString &file : files) {
             const auto match = channelPattern.match(file);
@@ -99,9 +108,8 @@ void HwmonSource::discover(QList<SensorInfo> &out)
 
             const QString channel = kind + index;
             QString label;
-            if (m_fs.readFile(dir + QLatin1Char('/') + channel + QLatin1String("_label"), label) != Sysfs::Status::Ok
-                || label.isEmpty())
-                label = channel;
+            if (m_fs.readFile(dir + QLatin1Char('/') + channel + QLatin1String("_label"), label) != Sysfs::Status::Ok)
+                label.clear();
 
             QString key = QStringLiteral("hwmon/%1@%2/%3").arg(chip, anchor, channel);
             for (int n = 2; usedKeys.contains(key); ++n)
@@ -111,8 +119,11 @@ void HwmonSource::discover(QList<SensorInfo> &out)
             const Unit unit = unitOf(kind);
             SensorInfo info;
             info.key = key;
-            info.name = label;
-            info.group = chip;
+            info.name = channelName(kind, label, index);
+            info.group = group;
+            // A drive's or an NVMe's temperature changes slowly, and reading it is slow: once in 30 seconds.
+            if (chip == QLatin1String("drivetemp") || chip == QLatin1String("nvme"))
+                info.minInterval = 30;
             info.unit = QString::fromUtf8(unit.unit);
             out.append(info);
             m_channels.insert(key, Channel{dir + QLatin1Char('/') + file, unit.scale});

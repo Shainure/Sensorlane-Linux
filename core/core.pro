@@ -13,6 +13,7 @@ HEADERS += \
     profile_edit.h \
     homeassistant.h \
     secret_store.h \
+    names.h \
     renderer.h
 SOURCES += \
     sysfs.cpp \
@@ -29,4 +30,5 @@ SOURCES += \
     profile_edit.cpp \
     homeassistant.cpp \
     secret_store.cpp \
+    names.cpp \
     renderer.cpp

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Sensor sources, against fixture trees built in a temporary folder, plus one live check of
 // this machine (skipped when the machine has no such sensor).
+#include "names.h"
 #include "sensorhub.h"
 #include "sources.h"
 #include "sysfs.h"
@@ -65,6 +66,8 @@ class SensorTests : public QObject
 
 private slots:
     void hwmonNamesAndScalesChannels();
+    void readableChannelNames();
+    void pciNameFromIdsDatabase();
     void hwmonUsesAverageOnlyWithoutInstantPower();
     void hwmonGivesDeniedForUnreadableFile();
     void cpuLoadNeedsTwoReads();
@@ -95,9 +98,10 @@ void SensorTests::hwmonNamesAndScalesChannels()
     hub.discover();
     QVERIFY(hub.contains(QStringLiteral("hwmon/amdgpu@0000:03:00.0/temp1")));
     const SensorInfo temp = hub.info(QStringLiteral("hwmon/amdgpu@0000:03:00.0/temp1"));
-    QCOMPARE(temp.name, QStringLiteral("edge"));
+    QCOMPARE(temp.name, QStringLiteral("Edge temperature"));
     QCOMPARE(temp.unit, QStringLiteral("°C"));
-    QCOMPARE(temp.group, QStringLiteral("amdgpu"));
+    // No PCI ID database in the fixture: the group is the chip with its address, not a device name.
+    QCOMPARE(temp.group, QStringLiteral("amdgpu (03:00.0)"));
 
     hub.setWanted(setOf({"hwmon/amdgpu@0000:03:00.0/temp1", "hwmon/amdgpu@0000:03:00.0/in0"}));
     hub.poll(0);
@@ -315,6 +319,42 @@ int runSensorTests(int argc, char **argv)
 {
     SensorTests tc;
     return QTest::qExec(&tc, argc, argv);
+}
+
+void SensorTests::readableChannelNames()
+{
+    QCOMPARE(channelName(QStringLiteral("temp"), QStringLiteral("junction"), QStringLiteral("2")), QStringLiteral("Junction temperature"));
+    QCOMPARE(channelName(QStringLiteral("temp"), QStringLiteral("temp1"), QStringLiteral("1")), QStringLiteral("Temperature 1"));
+    QCOMPARE(channelName(QStringLiteral("fan"), QStringLiteral("fan1"), QStringLiteral("1")), QStringLiteral("Fan 1"));
+    QCOMPARE(channelName(QStringLiteral("fan"), QStringLiteral("cpu_fan"), QStringLiteral("2")), QStringLiteral("Cpu_fan"));
+    QCOMPARE(channelName(QStringLiteral("in"), QStringLiteral("vddgfx"), QStringLiteral("0")), QStringLiteral("Core voltage"));
+    QCOMPARE(channelName(QStringLiteral("in"), QString(), QStringLiteral("3")), QStringLiteral("Voltage 3"));
+    QCOMPARE(channelName(QStringLiteral("freq"), QStringLiteral("sclk"), QStringLiteral("1")), QStringLiteral("Core clock"));
+    QCOMPARE(channelName(QStringLiteral("power"), QStringLiteral("PPT"), QStringLiteral("1")), QStringLiteral("Package power"));
+}
+
+void SensorTests::pciNameFromIdsDatabase()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString pci = dir.path() + QStringLiteral("/devices/0000:03:00.0");
+    QDir().mkpath(pci);
+    QFile vendor(pci + QStringLiteral("/vendor")); QVERIFY(vendor.open(QIODevice::WriteOnly)); vendor.write("0x1002\n"); vendor.close();
+    QFile device(pci + QStringLiteral("/device")); QVERIFY(device.open(QIODevice::WriteOnly)); device.write("0x7550\n"); device.close();
+    const QString ids = dir.path() + QStringLiteral("/pci.ids");
+    QFile db(ids);
+    QVERIFY(db.open(QIODevice::WriteOnly | QIODevice::Text));
+    db.write("# comment\n"
+             "1002  Advanced Micro Devices, Inc. [AMD/ATI]\n"
+             "\t7550  Navi 48 [Radeon RX 9070/9070 XT/9070 GRE]\n"
+             "8086  Intel Corporation\n"
+             "\t1234  Some device\n");
+    db.close();
+    QCOMPARE(pciDeviceName(QStringLiteral("0000:03:00.0"), dir.path() + QStringLiteral("/devices"), ids),
+             QStringLiteral("AMD Radeon RX 9070/9070 XT/9070 GRE"));
+    QCOMPARE(chipGroupName(QStringLiteral("amdgpu"), QStringLiteral("AMD Radeon RX 9070"), QStringLiteral("03:00.0")),
+             QStringLiteral("AMD Radeon RX 9070 (03:00.0)"));
+    QCOMPARE(pciDeviceName(QStringLiteral("0000:99:00.0"), dir.path() + QStringLiteral("/devices"), ids), QString());
 }
 
 #include "tst_sensors.moc"

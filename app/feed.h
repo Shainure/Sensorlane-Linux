@@ -11,6 +11,8 @@
 #include <QImage>
 
 #include <functional>
+#include <QHash>
+#include <QSet>
 #include <utility>
 
 class Feed
@@ -21,6 +23,11 @@ public:
     const Profile &profile() const { return m_profile; }
     void setProfile(Profile profile) { m_profile = std::move(profile); }
     SensorHub &hub() { return m_hub; }
+
+    // Other views (the editor's draft, the sensor picker) ask for keys the profile does not use. Each owner
+    // gives its keys; the tick reads the union, so nothing is read twice and nothing is read for nobody.
+    void watch(const void *owner, const QSet<QString> &keys) { m_watchers.insert(owner, keys); }
+    void unwatch(const void *owner) { m_watchers.remove(owner); }
 
     // Calls `onChange` when a sensor changes between the feed's own ticks (Home Assistant).
     void setOnChange(const std::function<void()> &onChange) { m_hub.setChangeHandler(onChange); }
@@ -44,8 +51,11 @@ public:
     {
         const double now = m_clock.elapsed() / 1000.0;
         // Sensors that arrive later (Home Assistant's states at launch) are found as soon as a profile asks for them.
+        QSet<QString> wanted = m_profile.keys();
+        for (auto it = m_watchers.cbegin(); it != m_watchers.cend(); ++it)
+            wanted.unite(it.value());
         bool unknown = false;
-        for (const QString &key : m_profile.keys()) {
+        for (const QString &key : std::as_const(wanted)) {
             if (!m_hub.contains(key)) {
                 unknown = true;
                 break;
@@ -55,12 +65,13 @@ public:
             m_hub.discover();
             m_lastDiscover = now;
         }
-        m_hub.setWanted(m_profile.keys());
+        m_hub.setWanted(wanted);
         m_hub.poll(now);
         return renderProfile(m_profile, m_hub);
     }
 
 private:
+    QHash<const void *, QSet<QString>> m_watchers;
     Profile m_profile;
     SensorHub m_hub;
     QElapsedTimer m_clock;

@@ -42,7 +42,8 @@ public:
     explicit Inspector(QWidget *parent = nullptr);
 
     // Shows an item's properties, or nothing for null. Does not emit changes.
-    void setItem(const Item *item, const QStringList &otherIds);
+    // defaultUnit: the sensor's own unit, shown in the Unit field until the user changes it.
+    void setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit = QString());
 
 signals:
     void edit(Inspector::Change change, const QString &label, const QString &mergeKey);
@@ -82,6 +83,12 @@ private:
     QLineEdit *m_unit;
     QPushButton *m_color, *m_fill, *m_background, *m_border;
     QCheckBox *m_track;
+    QString m_defaultUnit;
+    QPushButton *m_unitReset = nullptr;
+    QPushButton *m_fit = nullptr;
+    QCheckBox *m_shadow;
+    QDoubleSpinBox *m_shadowX, *m_shadowY;
+    QPushButton *m_shadowColor;
     QCheckBox *m_showUnit;  // the bar's track on or off (off is transparent)
     QCheckBox *m_hasBorder;
     QDoubleSpinBox *m_borderWidth, *m_radius;

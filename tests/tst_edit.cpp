@@ -10,6 +10,7 @@ class EditTests : public QObject
 
 private slots:
     void topmostItemIsHit();
+    void fitTextWidthFollowsTheText();
     void hiddenItemsAreNotHit();
     void handlesAndMove();
     void resizeKeepsTheOppositeEdge();
@@ -92,6 +93,23 @@ int runEditTests(int argc, char **argv)
 {
     EditTests tc;
     return QTest::qExec(&tc, argc, argv);
+}
+
+void EditTests::fitTextWidthFollowsTheText()
+{
+    Item shortText = newItem(ItemKind::Text, QString(), QPointF(0, 0));
+    shortText.text = QStringLiteral("{value}{unit}");
+    shortText.fontSize = 24;
+    Item longText = shortText;
+    longText.text = QStringLiteral("Average CPU temperature {value}{unit}");
+    const double narrow = fitTextWidth(shortText, QStringLiteral("\u00b0C"));
+    const double wide = fitTextWidth(longText, QStringLiteral("\u00b0C"));
+    QVERIFY(narrow > 0);
+    QVERIFY(wide > narrow * 2);
+    // A bigger font needs more room for the same text.
+    Item big = shortText;
+    big.fontSize = 48;
+    QVERIFY(fitTextWidth(big, QStringLiteral("\u00b0C")) > narrow);
 }
 
 #include "tst_edit.moc"

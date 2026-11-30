@@ -23,6 +23,9 @@ struct SensorInfo
     QString group;   // for people, e.g. "amdgpu"
     QString unit;    // e.g. "°C" (empty for none)
     bool isText = false;  // a text sensor (its reading is `text`, not `number`)
+    // Seconds between reads, for a sensor whose read is slow (a drive's temperature wakes the drive, about
+    // 0.2 s). 0 means read on every poll. The hub keeps the last value in between.
+    double minInterval = 0;
 };
 
 struct Reading

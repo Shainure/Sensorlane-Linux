@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // AMD GPUs from amdgpu's sysfs: busy percent and VRAM. (Temperatures, clocks and power are
 // read by the hwmon source from the same card.)
+#include "names.h"
 #include "sources.h"
 
 #include <QRegularExpression>
@@ -41,26 +42,28 @@ void AmdGpuSource::discover(QList<SensorInfo> &out)
         m_cards.insert(pci, Card{device, pci});
 
         const QString prefix = QStringLiteral("gpu/%1/").arg(pci);
-        const QString group = QStringLiteral("GPU");
-        const QString name = QStringLiteral("AMD GPU %1").arg(pci);
+        // Grouped by the card (its name and PCI address), so two cards are told apart.
+        const QString group = chipGroupName(QStringLiteral("amdgpu"),
+                                            pciDeviceName(pci, m_fs.sys(QStringLiteral("bus/pci/devices"))),
+                                            pci.mid(5));
         SensorInfo busy;
         busy.key = prefix + QLatin1String("busy_percent");
-        busy.name = name + QStringLiteral(" usage");
+        busy.name = QStringLiteral("Usage");
         busy.group = group;
         busy.unit = QStringLiteral("%");
         out.append(busy);
         SensorInfo used = busy;
         used.key = prefix + QLatin1String("vram_used_gib");
-        used.name = name + QStringLiteral(" VRAM used");
+        used.name = QStringLiteral("VRAM used");
         used.unit = QStringLiteral("GiB");
         out.append(used);
         SensorInfo total = used;
         total.key = prefix + QLatin1String("vram_total_gib");
-        total.name = name + QStringLiteral(" VRAM total");
+        total.name = QStringLiteral("VRAM total");
         out.append(total);
         SensorInfo percent = busy;
         percent.key = prefix + QLatin1String("vram_percent");
-        percent.name = name + QStringLiteral(" VRAM used");
+        percent.name = QStringLiteral("VRAM used %");
         out.append(percent);
     }
 }

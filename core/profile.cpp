@@ -174,6 +174,7 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
         item.rect = QRectF(o.value(QLatin1String("x")).toDouble(), o.value(QLatin1String("y")).toDouble(),
                            o.value(QLatin1String("w")).toDouble(), o.value(QLatin1String("h")).toDouble());
         item.visible = o.value(QLatin1String("visible")).toBool(true);
+        item.group = o.value(QLatin1String("group")).toString();
 
         const QJsonObject b = o.value(QLatin1String("binding")).toObject();
         item.binding.key = b.value(QLatin1String("key")).toString();
@@ -194,6 +195,12 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
         item.decimals = o.value(QLatin1String("decimals")).toInt(item.decimals);
         item.unit = o.value(QLatin1String("unit")).toString();
         item.showUnit = o.value(QLatin1String("showUnit")).toBool(true);
+        const QJsonObject shadow = o.value(QLatin1String("shadow")).toObject();
+        if (!shadow.isEmpty()) {
+            item.shadowOffset = QPointF(shadow.value(QLatin1String("x")).toDouble(), shadow.value(QLatin1String("y")).toDouble());
+            if (!readColor(shadow, "color", item.shadowColor))
+                errors << QStringLiteral("item %1: the shadow colour is not valid").arg(item.id);
+        }
 
         bool colorsOk = readColor(o, "color", item.color) && readColor(o, "fill", item.fill)
                         && readColor(o, "background", item.background);
@@ -249,11 +256,25 @@ QByteArray profileToJson(const Profile &profile)
         o.insert(QStringLiteral("h"), item.rect.height());
         if (!item.visible)
             o.insert(QStringLiteral("visible"), false);
+        if (!item.group.isEmpty())
+            o.insert(QStringLiteral("group"), item.group);
         if (item.binding.isSet()) {
             QJsonObject b;
             b.insert(QStringLiteral("key"), item.binding.key);
             b.insert(QStringLiteral("stat"), statToString(item.binding.stat));
             o.insert(QStringLiteral("binding"), b);
+        }
+        // Written for every kind, so a property set in the editor is never dropped on save.
+        o.insert(QStringLiteral("decimals"), item.decimals);
+        o.insert(QStringLiteral("unit"), item.unit);
+        if (!item.showUnit)
+            o.insert(QStringLiteral("showUnit"), false);
+        if (item.shadowColor.isValid()) {
+            QJsonObject shadow;
+            shadow.insert(QStringLiteral("x"), item.shadowOffset.x());
+            shadow.insert(QStringLiteral("y"), item.shadowOffset.y());
+            shadow.insert(QStringLiteral("color"), colorText(item.shadowColor));
+            o.insert(QStringLiteral("shadow"), shadow);
         }
         switch (item.kind) {
         case ItemKind::Text: {
@@ -275,10 +296,6 @@ QByteArray profileToJson(const Profile &profile)
         case ItemKind::Graph:
             o.insert(QStringLiteral("min"), item.min);
             o.insert(QStringLiteral("max"), item.max);
-            o.insert(QStringLiteral("decimals"), item.decimals);
-            o.insert(QStringLiteral("unit"), item.unit);
-            if (!item.showUnit)
-                o.insert(QStringLiteral("showUnit"), false);
             o.insert(QStringLiteral("fill"), colorText(item.fill));
             o.insert(QStringLiteral("background"), colorText(item.background));
             if (item.kind == ItemKind::Gauge) {

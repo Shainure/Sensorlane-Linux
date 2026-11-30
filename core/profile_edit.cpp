@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "profile_edit.h"
 
+#include <QFontMetricsF>
+#include <algorithm>
+#include <cmath>
+
 #include <QSet>
 
 #include <algorithm>
@@ -41,7 +45,7 @@ Item newItem(ItemKind kind, const QString &key, const QPointF &at)
     item.id = base;
     switch (kind) {
     case ItemKind::Text:
-        item.rect = QRectF(at.x(), at.y(), 220, 40);
+        item.rect = QRectF(at.x(), at.y(), 40, 40);  // a text item is as wide as its text: Fit to text sets it
         item.text = key.isEmpty() ? QStringLiteral("Text") : QStringLiteral("{value}{unit}");
         item.fontSize = 24;
         break;
@@ -131,4 +135,15 @@ QRectF resizedRect(const QRectF &start, Handle handle, const QPointF &delta, dou
         break;
     }
     return QRectF(QPointF(left, top), QPointF(right, bottom));
+}
+
+double fitTextWidth(const Item &item, const QString &unit)
+{
+    QString sample = item.text;
+    sample.replace(QStringLiteral("{value}"), QStringLiteral("000.0"));
+    sample.replace(QStringLiteral("{unit}"), unit);
+    QFont font(item.fontFamily);
+    font.setPixelSize(std::max(1, static_cast<int>(std::round(item.fontSize))));
+    font.setBold(item.bold);
+    return std::ceil(QFontMetricsF(font).horizontalAdvance(sample)) + 4;
 }

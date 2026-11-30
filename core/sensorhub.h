@@ -53,6 +53,7 @@ private:
     struct Series
     {
         Reading last;
+        double lastRead = -1e18;  // when it was last read (seconds), for SensorInfo::minInterval
         QList<double> hist;
         double min = 0, max = 0, sum = 0;
         long count = 0;

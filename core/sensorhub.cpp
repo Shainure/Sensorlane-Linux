@@ -84,11 +84,22 @@ void SensorHub::poll(double nowSec)
             m_series[key].last = Reading::fail(ReadStatus::Unavailable);
     }
 
-    for (auto it = perSource.constBegin(); it != perSource.constEnd(); ++it) {
+    for (auto it = perSource.begin(); it != perSource.end(); ++it) {
+        // Slow sensors are read only when their interval has passed; in between they keep the last value.
+        QSet<QString> due;
+        for (const QString &key : std::as_const(it.value())) {
+            const double interval = m_info.value(key).minInterval;
+            if (interval > 0 && nowSec - m_series.value(key).lastRead < interval)
+                continue;
+            due.insert(key);
+        }
+        if (due.isEmpty())
+            continue;
         QHash<QString, Reading> out;
-        m_sources[it.key()]->read(it.value(), nowSec, out);
-        for (const QString &key : it.value()) {
+        m_sources[it.key()]->read(due, nowSec, out);
+        for (const QString &key : std::as_const(due)) {
             Series &series = m_series[key];
+            series.lastRead = nowSec;
             series.last = out.value(key, Reading::fail(ReadStatus::Unavailable));
             if (!series.last.ok() || std::isnan(series.last.number))
                 continue;

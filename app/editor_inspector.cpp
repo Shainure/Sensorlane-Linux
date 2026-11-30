@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor_inspector.h"
 
+#include "profile_edit.h"
+
 #include <QCheckBox>
 #include <QApplication>
 #include <QColorDialog>
@@ -252,12 +254,23 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_decimals = new QSpinBox;
     m_decimals->setRange(0, 6);
     m_unit = new QLineEdit;
+    m_unit->setMaximumWidth(110);
+    m_unitReset = new QPushButton;
+    m_unitReset->setIcon(QIcon::fromTheme(QStringLiteral("edit-undo"), QIcon::fromTheme(QStringLiteral("document-revert"))));
+    m_unitReset->setToolTip(tr("Restore the sensor's unit"));
+    m_unitReset->setFixedWidth(m_unitReset->sizeHint().height() + 4);
+    m_fit = new QPushButton(tr("Fit to text"));
+    m_fit->setToolTip(tr("Set the width to the text as it is now"));
 
     m_color = colorButton(tr("Text colour"));
     m_fill = colorButton(tr("Fill colour"));
     m_background = colorButton(tr("Track colour"));
     m_border = colorButton(tr("Border colour"));
     m_track = new QCheckBox(tr("On"));
+    m_shadow = new QCheckBox(tr("On"));
+    m_shadowX = spin(-200, 200, 0, 1);
+    m_shadowY = spin(-200, 200, 0, 1);
+    m_shadowColor = colorButton(tr("Shadow colour"));
     m_showUnit = new QCheckBox(tr("On"));
     m_hasBorder = new QCheckBox(tr("On"));
     m_borderWidth = spin(0, 100, 1, 0.5);
@@ -289,6 +302,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     addPart(editorRow({editorField(tr("X (px)"), m_x, nullptr, tr("From the canvas's left edge.")),
                        editorField(tr("Y (px)"), m_y, nullptr, tr("From the canvas's top edge."))}), Any);
     addPart(editorRow({editorField(tr("Width (px)"), m_w), editorField(tr("Height (px)"), m_h)}), Any);
+    addPart(editorField(tr("Width"), m_fit, nullptr, tr("A text item's width is its text, so it need not be wide.")), Text);
 
     QWidget *keyControl = new QWidget;
     auto *keyLayout = new QHBoxLayout(keyControl);
@@ -308,9 +322,21 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     addPart(editorRow({editorField(tr("Alignment"), m_align), editorField(tr("Bold"), m_bold)}), Labelled);
     addPart(editorField(tr("Text colour"), m_color), Text | Button);
 
+    addHeading(tr("Shadow"), Text);
+    addPart(editorField(tr("Shadow"), m_shadow, nullptr,
+                        tr("A copy of the text in another colour, drawn under it and moved by the offsets.")), Text);
+    addPart(editorRow({editorField(tr("Offset X (px)"), m_shadowX), editorField(tr("Offset Y (px)"), m_shadowY)}), Text);
+    addPart(editorField(tr("Shadow colour"), m_shadowColor), Text);
+
     addHeading(tr("Value"), Sensor);
     addPart(editorField(tr("Decimal places"), m_decimals, nullptr, tr("0 shows 2 for 2.8.")), Sensor);
-    addPart(editorField(tr("Unit"), m_unit, nullptr, tr("Overrides the sensor's unit. Leave empty to use the sensor's.")), Sensor);
+    auto *unitBox = new QWidget;
+    auto *unitRow = new QHBoxLayout(unitBox);
+    unitRow->setContentsMargins(0, 0, 0, 0);
+    unitRow->addWidget(m_unit);
+    unitRow->addWidget(m_unitReset);
+    unitRow->addStretch(1);
+    addPart(editorField(tr("Unit"), unitBox, nullptr, tr("The sensor's unit, shown here. Change it freely; the reset button brings the sensor's back.")), Sensor);
     addPart(editorField(tr("Show unit"), m_showUnit), Sensor);
 
     addHeading(tr("Scale"), Range);
@@ -436,8 +462,25 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     connect(m_max, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Maximum"), [v](Item &i) { i.max = v; }, QStringLiteral("max")); });
     connect(m_decimals, &QSpinBox::valueChanged, this, [this](int v) { if (!m_loading) change(tr("Decimals"), [v](Item &i) { i.decimals = v; }, QStringLiteral("decimals")); });
     connect(m_showUnit, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Show unit"), [on](Item &i) { i.showUnit = on; }); });
+    connect(m_unitReset, &QPushButton::clicked, this, [this] {
+        if (m_loading)
+            return;
+        change(tr("Unit"), [](Item &i) { i.unit.clear(); });
+        setTextIfChanged(m_unit, m_defaultUnit);
+    });
+    connect(m_fit, &QPushButton::clicked, this, [this] {
+        // The item as it is on screen now: the text in the fields, the unit as shown.
+        Item probe;
+        probe.text = m_text->text();
+        probe.fontFamily = m_font->text();
+        probe.fontSize = m_fontSize->value();
+        probe.bold = m_bold->isChecked();
+        const double width = fitTextWidth(probe, m_unit->text());
+        change(tr("Fit width"), [width](Item &i) { i.rect.setWidth(width); });
+    });
     connect(m_unit, &QLineEdit::editingFinished, this, [this] {
-        if (!m_loading) change(tr("Unit"), [u = m_unit->text()](Item &i) { i.unit = u; });
+        // The sensor's own unit is stored as "no override", so a later change of the sensor's unit still applies.
+        if (!m_loading) change(tr("Unit"), [u = m_unit->text().trimmed(), d = m_defaultUnit](Item &i) { i.unit = (u == d) ? QString() : u; });
     });
     connect(m_hasBorder, &QCheckBox::toggled, this, [this](bool on) {
         if (!m_loading) change(tr("Border"), [on](Item &i) { i.border = on ? QColor(Qt::white) : QColor(); });
@@ -450,6 +493,27 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     connect(m_area, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Fill under the line"), [on](Item &i) { i.area = on; }); });
 
     pickColor(m_color, tr("Text colour"), [](Item &i, const QColor &c) { i.color = c; });
+    pickColor(m_shadowColor, tr("Shadow colour"), [](Item &i, const QColor &c) { i.shadowColor = c; });
+    connect(m_shadow, &QCheckBox::toggled, this, [this](bool on) {
+        if (m_loading)
+            return;
+        change(tr("Shadow"), [on](Item &i) {
+            if (!on) {
+                i.shadowColor = QColor();  // invalid: no shadow
+                return;
+            }
+            if (!i.shadowColor.isValid())
+                i.shadowColor = QColor(0, 0, 0, 170);
+            if (i.shadowOffset.isNull())
+                i.shadowOffset = QPointF(2, 2);
+        });
+    });
+    connect(m_shadowX, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+        if (!m_loading) change(tr("Shadow offset"), [v](Item &i) { i.shadowOffset.setX(v); }, QStringLiteral("shadowX"));
+    });
+    connect(m_shadowY, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+        if (!m_loading) change(tr("Shadow offset"), [v](Item &i) { i.shadowOffset.setY(v); }, QStringLiteral("shadowY"));
+    });
     pickColor(m_fill, tr("Fill colour"), [](Item &i, const QColor &c) { i.fill = c; });
     connect(m_track, &QCheckBox::toggled, this, [this](bool on) {
         if (m_loading)
@@ -545,7 +609,7 @@ void Inspector::showPartsFor(ItemKind kind, bool hasItem)
 }
 
 
-void Inspector::setItem(const Item *item, const QStringList &otherIds)
+void Inspector::setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit)
 {
     m_loading = true;
     m_otherIds = otherIds;
@@ -576,9 +640,14 @@ void Inspector::setItem(const Item *item, const QStringList &otherIds)
     m_min->setValue(item->min);
     m_max->setValue(item->max);
     m_decimals->setValue(item->decimals);
-    setTextIfChanged(m_unit, item->unit);
+    m_defaultUnit = defaultUnit;
+    setTextIfChanged(m_unit, item->unit.isEmpty() ? defaultUnit : item->unit);
     m_showUnit->setChecked(item->showUnit);
     setColor(m_color, item->color);
+    setColor(m_shadowColor, item->shadowColor.isValid() ? item->shadowColor : QColor(0, 0, 0, 170));
+    m_shadow->setChecked(item->shadowColor.isValid());
+    m_shadowX->setValue(item->shadowOffset.x());
+    m_shadowY->setValue(item->shadowOffset.y());
     setColor(m_fill, item->fill);
     setColor(m_background, item->background);
     m_track->setChecked(item->background.alpha() > 0);

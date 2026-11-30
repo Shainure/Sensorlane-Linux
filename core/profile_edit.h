@@ -14,6 +14,10 @@ int itemAt(const Profile &profile, const QPointF &point);
 // An id not used by any item, derived from a base such as "text".
 QString uniqueItemId(const Profile &profile, const QString &base);
 
+// The width a text item needs for its text as it reads now: {value} as three digits, {unit} as `unit`.
+// `font` is the family; the size and weight come from the item.
+double fitTextWidth(const Item &item, const QString &unit);
+
 // A new item of a kind, placed at a point, with a sensible default size and colours.
 // `key` is the sensor it reads (may be empty for text and rect).
 Item newItem(ItemKind kind, const QString &key, const QPointF &at);

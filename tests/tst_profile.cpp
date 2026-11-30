@@ -2,6 +2,9 @@
 // Profile JSON: a round trip keeps everything, and the validator says what is wrong.
 #include "profile.h"
 
+#include <QDir>
+#include <QFileInfo>
+
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -17,11 +20,15 @@ void writeText(const QString &path, const QString &text)
 
 }  // namespace
 
+#define QCOMPARE_(a, b, what) \
+    do { if (!((a) == (b))) lost << (what); } while (false)
+
 class ProfileTests : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void everyPropertySurvivesSaveAndLoad();
     void roundTripKeepsItems();
     void validatorFindsProblems();
     void rejectsWrongFormat();
@@ -152,6 +159,143 @@ int runProfileTests(int argc, char **argv)
 {
     ProfileTests tc;
     return QTest::qExec(&tc, argc, argv);
+}
+
+// Each kind's properties, set away from their defaults, must come back unchanged after save and load.
+// A property missing here would be lost on save: the editor would show it, then it would vanish.
+void ProfileTests::everyPropertySurvivesSaveAndLoad()
+{
+    Profile p;
+    const ItemKind kinds[] = {ItemKind::Text, ItemKind::Rect, ItemKind::Bar, ItemKind::Gauge, ItemKind::Graph, ItemKind::Button};
+    for (ItemKind kind : kinds) {
+        Item it;
+        it.id = QStringLiteral("item-%1").arg(itemKindToString(kind));
+        it.name = QStringLiteral("Name");
+        it.group = QStringLiteral("Printer");
+        it.kind = kind;
+        it.rect = QRectF(11, 22, 333, 44);
+        it.visible = false;
+        it.binding.key = QStringLiteral("cpu/total");
+        it.binding.stat = Stat::Avg;
+        it.text = QStringLiteral("{value} x");
+        it.fontFamily = QStringLiteral("Noto Sans");
+        it.fontSize = 17;
+        it.bold = true;
+        it.align = QStringLiteral("center");
+        it.min = 5;
+        it.max = 250;
+        it.decimals = 3;
+        it.unit = QStringLiteral("\u00b0");
+        it.showUnit = false;
+        it.color = QColor(1, 2, 3, 200);
+        it.fill = QColor(4, 5, 6, 201);
+        it.background = QColor(7, 8, 9, 202);
+        it.border = QColor(10, 11, 12, 203);
+        it.borderWidth = 2;
+        it.radius = 5;
+        it.startAngle = 100;
+        it.sweep = 200;
+        it.thickness = 9;
+        it.vertical = true;
+        it.area = true;
+        it.haEntity = QStringLiteral("light.kitchen");
+        it.haService = QStringLiteral("light.toggle");
+        it.confirm = true;
+        it.shadowOffset = QPointF(3, 4);
+        it.shadowColor = QColor(13, 14, 15, 204);
+        p.items.append(it);
+    }
+    const QString path = QDir(QTemporaryDir().path()).filePath(QStringLiteral("roundtrip.json"));
+    QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+    QString error;
+    QVERIFY(saveProfile(path, p, error));
+    Profile back;
+    QStringList errors;
+    QVERIFY(loadProfile(path, back, errors));
+    QCOMPARE(back.items.size(), p.items.size());
+    QStringList lost;
+    for (int i = 0; i < p.items.size(); ++i) {
+        const Item &a = p.items.at(i);
+        const Item &b = back.items.at(i);
+        const QString where = itemKindToString(a.kind);
+        // What each kind draws and the editor sets for it. A property outside this list is not used by that kind.
+        QCOMPARE_(a.id, b.id, where + " id");
+        QCOMPARE_(a.name, b.name, where + " name");
+        QCOMPARE_(a.rect, b.rect, where + " rect");
+        QCOMPARE_(a.visible, b.visible, where + " visible");
+        QCOMPARE_(a.group, b.group, where + " group");
+        QCOMPARE_(a.binding.key, b.binding.key, where + " binding key");
+        QCOMPARE_(static_cast<int>(a.binding.stat), static_cast<int>(b.binding.stat), where + " stat");
+        QCOMPARE_(a.shadowOffset, b.shadowOffset, where + " shadow offset");
+        QCOMPARE_(a.shadowColor, b.shadowColor, where + " shadow colour");
+        switch (a.kind) {
+        case ItemKind::Text:
+            QCOMPARE_(a.text, b.text, where + " text");
+            QCOMPARE_(a.fontFamily, b.fontFamily, where + " font family");
+            QCOMPARE_(a.fontSize, b.fontSize, where + " font size");
+            QCOMPARE_(a.bold, b.bold, where + " bold");
+            QCOMPARE_(a.align, b.align, where + " align");
+            QCOMPARE_(a.color, b.color, where + " colour");
+            QCOMPARE_(a.decimals, b.decimals, where + " decimals");
+            QCOMPARE_(a.unit, b.unit, where + " unit");
+            QCOMPARE_(a.showUnit, b.showUnit, where + " show unit");
+            break;
+        case ItemKind::Rect:
+            QCOMPARE_(a.fill, b.fill, where + " fill");
+            QCOMPARE_(a.border, b.border, where + " border");
+            QCOMPARE_(a.borderWidth, b.borderWidth, where + " border width");
+            QCOMPARE_(a.radius, b.radius, where + " radius");
+            break;
+        case ItemKind::Bar:
+            QCOMPARE_(a.min, b.min, where + " min");
+            QCOMPARE_(a.max, b.max, where + " max");
+            QCOMPARE_(a.decimals, b.decimals, where + " decimals");
+            QCOMPARE_(a.unit, b.unit, where + " unit");
+            QCOMPARE_(a.showUnit, b.showUnit, where + " show unit");
+            QCOMPARE_(a.fill, b.fill, where + " fill");
+            QCOMPARE_(a.background, b.background, where + " background");
+            QCOMPARE_(a.border, b.border, where + " border");
+            QCOMPARE_(a.borderWidth, b.borderWidth, where + " border width");
+            QCOMPARE_(a.vertical, b.vertical, where + " vertical");
+            break;
+        case ItemKind::Gauge:
+            QCOMPARE_(a.min, b.min, where + " min");
+            QCOMPARE_(a.max, b.max, where + " max");
+            QCOMPARE_(a.decimals, b.decimals, where + " decimals");
+            QCOMPARE_(a.unit, b.unit, where + " unit");
+            QCOMPARE_(a.showUnit, b.showUnit, where + " show unit");
+            QCOMPARE_(a.fill, b.fill, where + " fill");
+            QCOMPARE_(a.background, b.background, where + " background");
+            QCOMPARE_(a.startAngle, b.startAngle, where + " start angle");
+            QCOMPARE_(a.sweep, b.sweep, where + " sweep");
+            QCOMPARE_(a.thickness, b.thickness, where + " thickness");
+            break;
+        case ItemKind::Graph:
+            QCOMPARE_(a.min, b.min, where + " min");
+            QCOMPARE_(a.max, b.max, where + " max");
+            QCOMPARE_(a.decimals, b.decimals, where + " decimals");
+            QCOMPARE_(a.unit, b.unit, where + " unit");
+            QCOMPARE_(a.showUnit, b.showUnit, where + " show unit");
+            QCOMPARE_(a.fill, b.fill, where + " fill");
+            QCOMPARE_(a.background, b.background, where + " background");
+            QCOMPARE_(a.area, b.area, where + " area");
+            break;
+        case ItemKind::Button:
+            QCOMPARE_(a.text, b.text, where + " label");
+            QCOMPARE_(a.fontFamily, b.fontFamily, where + " font family");
+            QCOMPARE_(a.fontSize, b.fontSize, where + " font size");
+            QCOMPARE_(a.bold, b.bold, where + " bold");
+            QCOMPARE_(a.fill, b.fill, where + " fill");
+            QCOMPARE_(a.border, b.border, where + " border");
+            QCOMPARE_(a.borderWidth, b.borderWidth, where + " border width");
+            QCOMPARE_(a.radius, b.radius, where + " radius");
+            QCOMPARE_(a.haEntity, b.haEntity, where + " entity");
+            QCOMPARE_(a.haService, b.haService, where + " service");
+            QCOMPARE_(a.confirm, b.confirm, where + " confirm");
+            break;
+        }
+    }
+    QVERIFY2(lost.isEmpty(), qPrintable("lost on save: " + lost.join(QLatin1String(", "))));
 }
 
 #include "tst_profile.moc"

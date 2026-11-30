@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sensor_picker.h"
 
+#include "app_controller.h"
+
+#include <cmath>
+
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QHeaderView>
@@ -11,23 +15,23 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
-SensorPicker::SensorPicker(const QList<SensorInfo> &catalogue, bool hasSelection, QWidget *parent)
-    : QDialog(parent)
+SensorPicker::SensorPicker(AppController *app, const QList<SensorInfo> &catalogue, bool hasSelection, QWidget *parent)
+    : QDialog(parent), m_app(app)
 {
     setWindowTitle(tr("Pick a sensor"));
     resize(560, 520);
     auto *layout = new QVBoxLayout(this);
 
     m_search = new QLineEdit;
-    m_search->setPlaceholderText(tr("Filter by name, group or key"));
+    m_search->setPlaceholderText(tr("Filter by name, device or key"));
     layout->addWidget(m_search);
 
     m_tree = new QTreeWidget;
-    m_tree->setHeaderLabels({tr("Sensor"), tr("Key"), tr("Unit")});
+    m_tree->setHeaderLabels({tr("Sensor"), tr("Now")});
     m_tree->setRootIsDecorated(true);
     m_tree->header()->setStretchLastSection(false);
     m_tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    m_tree->header()->setSectionResizeMode(1, QHeaderView::Stretch);
+    m_tree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
 
     QMap<QString, QTreeWidgetItem *> groups;
     for (const SensorInfo &info : catalogue) {
@@ -36,10 +40,30 @@ SensorPicker::SensorPicker(const QList<SensorInfo> &catalogue, bool hasSelection
             group = new QTreeWidgetItem(m_tree, {info.group});
             group->setFirstColumnSpanned(true);
         }
-        auto *item = new QTreeWidgetItem(group, {info.name, info.key, info.unit});
+        auto *item = new QTreeWidgetItem(group, {info.name, QString()});
         item->setData(0, Qt::UserRole, info.key);
+        item->setData(0, Qt::UserRole + 1, info.unit);
+        item->setToolTip(0, info.key);
+        item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
     }
     layout->addWidget(m_tree, 1);
+
+    // The key of the selected sensor: a reference for people who need it, not the name.
+    m_detail = new QLabel;
+    m_detail->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(m_detail);
+    connect(m_tree, &QTreeWidget::currentItemChanged, this, [this] { showDetail(); });
+
+    // Values: the app reads the sensors the picker lists while it is open (one read for everyone), and
+    // the picker shows them each time the app's tick runs.
+    if (m_app) {
+        QSet<QString> keys;
+        for (const SensorInfo &info : catalogue)
+            keys.insert(info.key);
+        m_app->feed().watch(this, keys);
+        connect(m_app, &AppController::frameReady, this, [this] { refreshValues(); });
+        refreshValues();
+    }
     connect(m_tree, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item) {
         if (item->data(0, Qt::UserRole).isValid())
             accept(!m_hasSelection);  // a double-click uses the selected item, or adds one when none is selected
@@ -72,6 +96,45 @@ SensorPicker::SensorPicker(const QList<SensorInfo> &catalogue, bool hasSelection
     connect(m_addNew, &QPushButton::clicked, this, [this] { accept(true); });
 }
 
+SensorPicker::~SensorPicker()
+{
+    if (m_app)
+        m_app->feed().unwatch(this);
+}
+
+void SensorPicker::refreshValues()
+{
+    if (!m_app)
+        return;
+    SensorHub &hub = m_app->feed().hub();
+    for (int g = 0; g < m_tree->topLevelItemCount(); ++g) {
+        QTreeWidgetItem *group = m_tree->topLevelItem(g);
+        for (int c = 0; c < group->childCount(); ++c) {
+            QTreeWidgetItem *child = group->child(c);
+            const Reading r = hub.reading(child->data(0, Qt::UserRole).toString());
+            QString text = QStringLiteral("--");
+            if (r.ok() && !r.text.isEmpty()) {
+                text = r.text;
+            } else if (r.ok() && !std::isnan(r.number)) {
+                const double v = r.number;
+                text = QString::number(v, 'f', std::abs(v) < 10 ? 1 : 0);
+                const QString unit = child->data(0, Qt::UserRole + 1).toString();
+                if (!unit.isEmpty())
+                    text += QLatin1Char(' ') + unit;
+            }
+            if (child->text(1) != text)  // only rows that changed are redrawn
+                child->setText(1, text);
+        }
+    }
+}
+
+void SensorPicker::showDetail()
+{
+    QTreeWidgetItem *item = m_tree->currentItem();
+    const QString key = item ? item->data(0, Qt::UserRole).toString() : QString();
+    m_detail->setText(key.isEmpty() ? QString() : tr("Key: %1").arg(key));
+}
+
 void SensorPicker::filter(const QString &text)
 {
     for (int g = 0; g < m_tree->topLevelItemCount(); ++g) {
@@ -81,7 +144,7 @@ void SensorPicker::filter(const QString &text)
             QTreeWidgetItem *child = group->child(c);
             const bool match = text.isEmpty() || group->text(0).contains(text, Qt::CaseInsensitive)
                                || child->text(0).contains(text, Qt::CaseInsensitive)
-                               || child->text(1).contains(text, Qt::CaseInsensitive);
+                               || child->data(0, Qt::UserRole).toString().contains(text, Qt::CaseInsensitive);
             child->setHidden(!match);
             shown += match;
         }
