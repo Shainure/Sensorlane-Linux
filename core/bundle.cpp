@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bundle.h"
 
+#include <QHash>
+#include <QPair>
+#include <QSet>
+#include <utility>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -75,15 +79,36 @@ bool writeBundle(const QString &path, const Profile &profile, QString *error)
         return false;
     };
     Profile out = profile;
-    QByteArray picture;
-    QString pictureName;
-    if (!out.backgroundImage.isEmpty()) {
-        QFile source(out.backgroundImage);
-        if (!source.open(QIODevice::ReadOnly))
-            return fail(QStringLiteral("the picture %1 cannot be read; the bundle was not saved").arg(out.backgroundImage));
-        picture = source.readAll();
-        pictureName = QFileInfo(out.backgroundImage).fileName();
-        out.backgroundImage = QLatin1String(AssetsFolder) + pictureName;
+    // Every picture the profile uses (the background and each image item) is stored once, by file name.
+    QHash<QString, QString> nameFor;  // source path -> name in the bundle
+    QSet<QString> usedNames;
+    QList<QPair<QString, QByteArray>> pictures;
+    auto take = [&](QString &picturePath) -> QString {  // returns the problem, or empty
+        if (picturePath.isEmpty())
+            return {};
+        if (!nameFor.contains(picturePath)) {
+            QFile source(picturePath);
+            if (!source.open(QIODevice::ReadOnly))
+                return QStringLiteral("the picture %1 cannot be read; the bundle was not saved").arg(picturePath);
+            const QFileInfo info(picturePath);
+            QString name = info.fileName();
+            for (int n = 2; usedNames.contains(name); ++n)
+                name = info.completeBaseName() + QStringLiteral("-%1").arg(n)
+                       + (info.suffix().isEmpty() ? QString() : QStringLiteral(".") + info.suffix());
+            usedNames.insert(name);
+            nameFor.insert(picturePath, name);
+            pictures.append(qMakePair(name, source.readAll()));
+        }
+        picturePath = QLatin1String(AssetsFolder) + nameFor.value(picturePath);
+        return {};
+    };
+    if (const QString why = take(out.backgroundImage); !why.isEmpty())
+        return fail(why);
+    for (Item &item : out.items) {
+        if (item.kind == ItemKind::Image) {
+            if (const QString why = take(item.image); !why.isEmpty())
+                return fail(why);
+        }
     }
     const QByteArray json = profileToJson(out);
 
@@ -94,8 +119,8 @@ bool writeBundle(const QString &path, const Profile &profile, QString *error)
         if (zip.status() != QZipWriter::NoError)
             return fail(QStringLiteral("cannot write %1").arg(path));
         zip.addFile(QLatin1String(ProfileEntry), json);
-        if (!pictureName.isEmpty())
-            zip.addFile(QLatin1String(AssetsFolder) + pictureName, picture);
+        for (const auto &picture : std::as_const(pictures))
+            zip.addFile(QLatin1String(AssetsFolder) + picture.first, picture.second);
         zip.close();
     }
     if (QFile::exists(path) && !QFile::remove(path))

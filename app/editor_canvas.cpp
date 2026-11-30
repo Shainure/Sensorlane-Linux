@@ -155,9 +155,21 @@ void EditorCanvas::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.fillRect(rect(), QColor(QStringLiteral("#17171b")));
     const QRectF canvas = toWidget(QRectF(0, 0, m_profile.width, m_profile.height));
-    p.fillRect(canvas, m_profile.background);
+    // A checkerboard behind the canvas, so a transparent background shows as transparent.
+    static const QPixmap checker = [] {
+        QPixmap tile(16, 16);
+        tile.fill(QColor(QStringLiteral("#bdbdc4")));
+        QPainter t(&tile);
+        t.fillRect(0, 0, 8, 8, QColor(QStringLiteral("#8c8c94")));
+        t.fillRect(8, 8, 8, 8, QColor(QStringLiteral("#8c8c94")));
+        return tile;
+    }();
+    p.fillRect(canvas, QBrush(checker));
+    // The frame already has the background (with its alpha); the background is drawn only before a frame exists.
     if (!m_frameScaled.isNull())
         p.drawPixmap(canvas.topLeft(), m_frameScaled);
+    else
+        p.fillRect(canvas, m_profile.background);
     p.setPen(QPen(QColor(QStringLiteral("#3a3a44")), 1));
     p.setBrush(Qt::NoBrush);
     p.drawRect(canvas.adjusted(-0.5, -0.5, 0.5, 0.5));

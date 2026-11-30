@@ -77,6 +77,7 @@ ItemKind itemKindFromString(const QString &kind, bool *ok)
     if (kind == QLatin1String("gauge")) return ItemKind::Gauge;
     if (kind == QLatin1String("graph")) return ItemKind::Graph;
     if (kind == QLatin1String("button")) return ItemKind::Button;
+    if (kind == QLatin1String("image")) return ItemKind::Image;
     *ok = false;
     return ItemKind::Text;
 }
@@ -90,6 +91,7 @@ QString itemKindToString(ItemKind kind)
     case ItemKind::Gauge: return QStringLiteral("gauge");
     case ItemKind::Graph: return QStringLiteral("graph");
     case ItemKind::Button: return QStringLiteral("button");
+    case ItemKind::Image: return QStringLiteral("image");
     }
     return QStringLiteral("text");
 }
@@ -111,6 +113,12 @@ QStringList validateProfile(const Profile &profile)
         ids.insert(item.id);
         if (item.rect.width() < 0 || item.rect.height() < 0)
             errors << where + QStringLiteral(": w and h must not be negative");
+        if (item.kind == ItemKind::Image) {
+            if (item.imageFit != QLatin1String("cover") && item.imageFit != QLatin1String("contain") && item.imageFit != QLatin1String("stretch"))
+                errors << where + QStringLiteral(": the picture fit must be cover, contain or stretch");
+            if (item.opacity < 0 || item.opacity > 1)
+                errors << where + QStringLiteral(": the opacity must be from 0 to 1");
+        }
         if (item.kind == ItemKind::Button) {
             const int dot = item.haService.indexOf(QLatin1Char('.'));
             if (item.haEntity.isEmpty() || dot <= 0 || dot == item.haService.size() - 1)
@@ -119,7 +127,7 @@ QStringList validateProfile(const Profile &profile)
         const bool needsKey = item.kind == ItemKind::Bar || item.kind == ItemKind::Gauge || item.kind == ItemKind::Graph;
         if (needsKey && !item.binding.isSet())
             errors << where + QStringLiteral(": this kind needs a sensor binding");
-        if (item.kind != ItemKind::Text && item.kind != ItemKind::Rect && item.max <= item.min)
+        if (item.kind != ItemKind::Text && item.kind != ItemKind::Rect && item.kind != ItemKind::Image && item.max <= item.min)
             errors << where + QStringLiteral(": max must be greater than min");
         if (item.fontSize <= 0)
             errors << where + QStringLiteral(": the font size must be positive");
@@ -172,6 +180,7 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
     if (!p.backgroundImage.isEmpty() && QFileInfo(p.backgroundImage).isRelative())
         p.backgroundImage = QDir(baseDir).absoluteFilePath(p.backgroundImage);
     p.backgroundFit = root.value(QLatin1String("backgroundFit")).toString(p.backgroundFit);
+    p.backgroundOpacity = qBound(0.0, root.value(QLatin1String("backgroundOpacity")).toDouble(1.0), 1.0);
     p.defaults = defaultsFromJson(root.value(QLatin1String("defaults")).toObject());
     // Read back as integers, and a step is kept within a sensible range.
     const QJsonObject grid = root.value(QLatin1String("grid")).toObject();
@@ -241,6 +250,11 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
         item.haEntity = o.value(QLatin1String("entity")).toString();
         item.haService = o.value(QLatin1String("service")).toString();
         item.confirm = o.value(QLatin1String("confirm")).toBool(false);
+        item.image = o.value(QLatin1String("image")).toString();
+        if (!item.image.isEmpty() && QFileInfo(item.image).isRelative())
+            item.image = QDir(baseDir).absoluteFilePath(item.image);
+        item.imageFit = o.value(QLatin1String("imageFit")).toString(item.imageFit);
+        item.opacity = qBound(0.0, o.value(QLatin1String("opacity")).toDouble(1.0), 1.0);
 
         p.items.append(item);
     }
@@ -273,6 +287,8 @@ QByteArray profileToJson(const Profile &profile)
     if (!profile.backgroundImage.isEmpty()) {
         root.insert(QStringLiteral("backgroundImage"), profile.backgroundImage);
         root.insert(QStringLiteral("backgroundFit"), profile.backgroundFit);
+        if (profile.backgroundOpacity != 1.0)
+            root.insert(QStringLiteral("backgroundOpacity"), profile.backgroundOpacity);
     }
 
     QJsonArray items;
@@ -340,6 +356,12 @@ QByteArray profileToJson(const Profile &profile)
             if (item.kind == ItemKind::Bar && item.vertical)
                 o.insert(QStringLiteral("vertical"), true);
             break;
+        case ItemKind::Image:
+            o.insert(QStringLiteral("image"), item.image);
+            o.insert(QStringLiteral("imageFit"), item.imageFit);
+            if (item.opacity != 1.0)
+                o.insert(QStringLiteral("opacity"), item.opacity);
+            break;
         case ItemKind::Button:
             o.insert(QStringLiteral("text"), item.text);
             o.insert(QStringLiteral("entity"), item.haEntity);
@@ -387,11 +409,19 @@ bool saveProfile(const QString &path, const Profile &profile, QString &error)
     }
     // A picture inside the profile's folder is saved as a relative path, so the folder can be moved as a whole.
     Profile out = profile;
-    if (!out.backgroundImage.isEmpty()) {
-        const QDir dir(QFileInfo(path).absoluteDir());
-        const QString relative = dir.relativeFilePath(out.backgroundImage);
+    const QDir dir(QFileInfo(path).absoluteDir());
+    // A picture is kept relative when it is inside the folder: the background and each image item's.
+    auto relativeTo = [&dir](QString &picture) {
+        if (picture.isEmpty())
+            return;
+        const QString relative = dir.relativeFilePath(picture);
         if (!relative.startsWith(QLatin1String("../")) && QFileInfo(relative).isRelative())
-            out.backgroundImage = relative;
+            picture = relative;
+    };
+    relativeTo(out.backgroundImage);
+    for (Item &item : out.items) {
+        if (item.kind == ItemKind::Image)
+            relativeTo(item.image);
     }
     file.write(profileToJson(out));
     return true;

@@ -26,6 +26,8 @@
 #include <QStyle>
 #include <QStyle>
 #include <QVBoxLayout>
+#include <QFileDialog>
+#include <QFileInfo>
 
 namespace {
 
@@ -33,7 +35,8 @@ namespace {
 constexpr unsigned bit(ItemKind k) { return 1u << static_cast<unsigned>(k); }
 constexpr unsigned Text = bit(ItemKind::Text), Rect = bit(ItemKind::Rect), Bar = bit(ItemKind::Bar),
                    Gauge = bit(ItemKind::Gauge), Graph = bit(ItemKind::Graph);
-constexpr unsigned Any = Text | Rect | Bar | Gauge | Graph;
+constexpr unsigned Image = bit(ItemKind::Image);
+constexpr unsigned Any = Text | Rect | Bar | Gauge | Graph | bit(ItemKind::Button) | Image;  // every kind has a type, an id, a position
 constexpr unsigned Sensor = Text | Bar | Gauge | Graph;
 constexpr unsigned Range = Bar | Gauge | Graph;
 constexpr unsigned Button = bit(ItemKind::Button);
@@ -182,6 +185,30 @@ QWidget *editorField(const QString &label, QWidget *control, QWidget *parent, co
     return box;
 }
 
+QPushButton *restoreButton(const QString &tip)
+{
+    // The same restore icon as the Defaults tab.
+    auto *button = new QPushButton;
+    button->setIcon(QIcon::fromTheme(QStringLiteral("edit-undo"), QIcon::fromTheme(QStringLiteral("document-revert"))));
+    if (button->icon().isNull())
+        button->setText(QString::fromUtf8("\u21BA"));  // no icon theme: a symbol instead
+    button->setToolTip(tip);
+    button->setFixedWidth(button->sizeHint().height() + 8);
+    return button;
+}
+
+QWidget *withRestore(QWidget *control, QPushButton *restore, const QString &tip)
+{
+    restore->setToolTip(tip);
+    QWidget *row = new QWidget;
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(control, 1);
+    layout->addWidget(restore);
+    return row;
+}
+
 QWidget *editorRow(const QList<QWidget *> &fields, QWidget *parent)
 {
     auto *box = new QWidget(parent);
@@ -229,6 +256,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_kind->addItem(tr("Gauge"), static_cast<int>(ItemKind::Gauge));
     m_kind->addItem(tr("Graph"), static_cast<int>(ItemKind::Graph));
     m_kind->addItem(tr("Button"), static_cast<int>(ItemKind::Button));
+    m_kind->addItem(tr("Image"), static_cast<int>(ItemKind::Image));
     m_id = new QLineEdit;
     m_name = new QLineEdit;
     m_x = spin(-16384, 16384, 0, 1);
@@ -296,6 +324,26 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_haService = new QLineEdit;
     m_haService->setPlaceholderText(tr("light.toggle"));
     m_confirm = new QCheckBox(tr("On"));
+
+    m_image = new QLineEdit;
+    m_image->setPlaceholderText(tr("no picture"));
+    m_image->setReadOnly(true);
+    m_imageBrowse = new QPushButton;
+    m_imageBrowse->setIcon(QIcon::fromTheme(QStringLiteral("document-open"), style()->standardIcon(QStyle::SP_DialogOpenButton)));
+    m_imageBrowse->setToolTip(tr("Choose a picture"));
+    m_imageBrowse->setFixedWidth(m_imageBrowse->sizeHint().height() + 8);
+    m_imageClear = new QPushButton;
+    m_imageClear->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear"), style()->standardIcon(QStyle::SP_DialogResetButton)));
+    m_imageClear->setToolTip(tr("Remove the picture"));
+    m_imageClear->setFixedWidth(m_imageClear->sizeHint().height() + 8);
+    m_imageFit = new QComboBox;
+    m_imageFit->addItem(tr("contain (whole picture)"), QStringLiteral("contain"));
+    m_imageFit->addItem(tr("cover (fill, cropped)"), QStringLiteral("cover"));
+    m_imageFit->addItem(tr("stretch"), QStringLiteral("stretch"));
+    m_opacity = new QSpinBox;
+    m_opacity->setRange(0, 100);
+    m_opacity->setSuffix(tr(" %"));
+    m_opacityReset = restoreButton(tr("Restore 100 %"));
 
     // The panel, group by group. Every control has a label above it, and some a hint below.
     addHeading(tr("Item"), Any);
@@ -384,6 +432,20 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
 
     addHeading(tr("Graph"), Graph);
     addPart(editorField(tr("Area"), m_area), Graph);
+
+    QWidget *pictureControl = new QWidget;
+    auto *pictureLayout = new QHBoxLayout(pictureControl);
+    pictureLayout->setContentsMargins(0, 0, 0, 0);
+    pictureLayout->setSpacing(6);
+    pictureLayout->addWidget(m_image, 1);
+    pictureLayout->addWidget(m_imageBrowse);
+    pictureLayout->addWidget(m_imageClear);
+    addHeading(tr("Picture"), Image);
+    addPart(editorField(tr("File"), pictureControl, nullptr, tr("A decorative picture. It shows no sensor.")), Image);
+    addPart(editorField(tr("Fit"), m_imageFit, nullptr,
+                        tr("contain: the whole picture, centred. cover: fills the item, cut at its edges. stretch: fills, distorted.")), Image);
+    addPart(editorField(tr("Opacity"), withRestore(m_opacity, m_opacityReset, tr("Restore 100 %")), nullptr,
+                        tr("0 % is invisible, 100 % is solid.")), Image);
     m_layout->addStretch(1);
 
     // Every control reports its change as an edit. While an item is loading, nothing is sent.
@@ -453,6 +515,22 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
         if (!m_loading) change(tr("Service"), [v = m_haService->text().trimmed()](Item &i) { i.haService = v; });
     });
     connect(m_confirm, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Ask before running"), [on](Item &i) { i.confirm = on; }); });
+    connect(m_imageBrowse, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, tr("Choose a picture"), QString(),
+                                                          tr("Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"));
+        if (!path.isEmpty())
+            change(tr("Picture"), [path](Item &i) { i.image = path; });
+    });
+    connect(m_imageClear, &QPushButton::clicked, this, [this] { change(tr("Remove picture"), [](Item &i) { i.image.clear(); }); });
+    connect(m_imageFit, &QComboBox::currentIndexChanged, this, [this](int idx) {
+        if (m_loading) return;
+        const QString fit = m_imageFit->itemData(idx).toString();
+        change(tr("Picture fit"), [fit](Item &i) { i.imageFit = fit; });
+    });
+    connect(m_opacity, &QSpinBox::valueChanged, this, [this](int v) {
+        if (!m_loading) change(tr("Opacity"), [v](Item &i) { i.opacity = v / 100.0; }, QStringLiteral("opacity"));
+    });
+    connect(m_opacityReset, &QPushButton::clicked, this, [this] { change(tr("Opacity"), [](Item &i) { i.opacity = 1.0; }); });
     connect(m_stat, &QComboBox::currentIndexChanged, this, [this](int idx) {
         if (!m_loading) change(tr("Value"), [idx](Item &i) { i.binding.stat = static_cast<Stat>(idx); });
     });
@@ -706,5 +784,9 @@ void Inspector::setItem(const Item *item, const QStringList &otherIds, const QSt
     setTextIfChanged(m_haEntity, item->haEntity);
     setTextIfChanged(m_haService, item->haService);
     m_confirm->setChecked(item->confirm);
+    m_image->setToolTip(item->image);
+    setTextIfChanged(m_image, QFileInfo(item->image).fileName());
+    m_imageFit->setCurrentIndex(std::max(0, m_imageFit->findData(item->imageFit)));
+    m_opacity->setValue(qRound(item->opacity * 100));
     m_loading = false;
 }

@@ -158,6 +158,7 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     addMenu->addAction(tr("Gauge"), this, [this] { pickSensorForNewItem(ItemKind::Gauge); });
     addMenu->addAction(tr("Graph"), this, [this] { pickSensorForNewItem(ItemKind::Graph); });
     addMenu->addAction(tr("Button (Home Assistant)"), this, [this] { addItem(ItemKind::Button, QString()); });
+    addMenu->addAction(tr("Image"), this, [this] { addItem(ItemKind::Image, QString()); });
     addMenu->addSeparator();
     addMenu->addAction(tr("Sensor item…"), this, [this] { pickSensor(); });
     add->setMenu(addMenu);
@@ -484,6 +485,7 @@ void EditorWindow::buildMenus()
     insert->addAction(tr("Rectangle"), this, [this] { addItem(ItemKind::Rect, QString()); });
     insert->addAction(tr("Sensor item…"), QKeySequence(QStringLiteral("Ctrl+I")), this, [this] { pickSensor(); });
     insert->addAction(tr("Button (Home Assistant)"), this, [this] { addItem(ItemKind::Button, QString()); });
+    insert->addAction(tr("Image"), this, [this] { addItem(ItemKind::Image, QString()); });
 }
 
 bool EditorWindow::maybeDiscard()
@@ -659,6 +661,9 @@ QWidget *EditorWindow::buildCanvasPanel()
     m_backgroundFit->addItem(tr("cover (fill, cropped)"), QStringLiteral("cover"));
     m_backgroundFit->addItem(tr("contain (whole picture)"), QStringLiteral("contain"));
     m_backgroundFit->addItem(tr("stretch"), QStringLiteral("stretch"));
+    m_backgroundOpacity = new QSpinBox;
+    m_backgroundOpacity->setRange(0, 100);
+    m_backgroundOpacity->setSuffix(tr(" %"));
 
     layout->addWidget(editorField(tr("Name"), m_profileName, box));
     layout->addWidget(editorRow({editorField(tr("Width"), m_canvasWidth, box), editorField(tr("Height"), m_canvasHeight, box)}, box));
@@ -671,15 +676,27 @@ QWidget *EditorWindow::buildCanvasPanel()
         QSettings saved(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
         m_canvasMargin->setValue(saved.value(QStringLiteral("canvasMargin"), 20).toInt());
     }
-    layout->addWidget(editorField(tr("Margin around the preview"), m_canvasMargin, box));
+    m_marginReset = restoreButton(tr("Restore 20 px"));
+    layout->addWidget(editorField(tr("Margin around the preview"), withRestore(m_canvasMargin, m_marginReset, tr("Restore 20 px")), box));
+    connect(m_marginReset, &QPushButton::clicked, this, [this] { m_canvasMargin->setValue(20); });
     connect(m_canvasMargin, &QSpinBox::valueChanged, this, [this](int v) {
         m_canvas->setMargin(v);
         QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
         settings.setValue(QStringLiteral("canvasMargin"), v);
     });
-    layout->addWidget(editorField(tr("Background"), m_background, box));
+    m_backgroundReset = restoreButton(tr("Restore black"));
+    layout->addWidget(editorField(tr("Background"), withRestore(m_background, m_backgroundReset, tr("Restore black")), box));
+    connect(m_backgroundReset, &QPushButton::clicked, this, [this] {
+        changeProfile([](Profile &p) { p.background = QColor(Qt::black); }, tr("Background color"));
+    });
     layout->addWidget(editorField(tr("Picture"), pictureRow, box));
     layout->addWidget(editorField(tr("Fit"), m_backgroundFit, box));
+    m_backgroundOpacityReset = restoreButton(tr("Restore 100 %"));
+    layout->addWidget(editorField(tr("Picture opacity"), withRestore(m_backgroundOpacity, m_backgroundOpacityReset, tr("Restore 100 %")),
+                                  box, tr("0 % hides the picture; the background colour stays.")));
+    connect(m_backgroundOpacityReset, &QPushButton::clicked, this, [this] {
+        changeProfile([](Profile &p) { p.backgroundOpacity = 1.0; }, tr("Picture opacity"));
+    });
     // The same spacing as the item inspector: 10 px below the heading, 20 px between fields.
     for (int i = 1; i < layout->count(); ++i)
         setTopGap(layout->itemAt(i)->widget(), i == 1 ? 10 : 20);
@@ -697,6 +714,10 @@ QWidget *EditorWindow::buildCanvasPanel()
     connect(browse, &QPushButton::clicked, this, [this] { pickBackgroundImage(); });
     connect(clear, &QPushButton::clicked, this, [this] {
         changeProfile([](Profile &p) { p.backgroundImage.clear(); }, tr("Remove picture"));
+    });
+    connect(m_backgroundOpacity, &QSpinBox::valueChanged, this, [this](int v) {
+        if (!m_loadingPanel)
+            changeProfile([v](Profile &p) { p.backgroundOpacity = v / 100.0; }, tr("Picture opacity"));
     });
     connect(m_backgroundFit, &QComboBox::currentIndexChanged, this, [this](int idx) {
         if (m_loadingPanel) return;
@@ -719,6 +740,7 @@ void EditorWindow::refreshCanvasPanel()
     if (m_backgroundImage->text() != shown)
         m_backgroundImage->setText(shown);
     m_backgroundFit->setCurrentIndex(std::max(0, m_backgroundFit->findData(p.backgroundFit)));
+    m_backgroundOpacity->setValue(qRound(p.backgroundOpacity * 100));
     m_loadingPanel = false;
 }
 
@@ -740,7 +762,8 @@ void EditorWindow::pickBackgroundImage()
 
 void EditorWindow::pickBackgroundColor()
 {
-    const QColor c = QColorDialog::getColor(m_doc.profile().background, this, tr("Background"));
+    // The alpha channel is on: a transparent background shows what is behind the panel.
+    const QColor c = QColorDialog::getColor(m_doc.profile().background, this, tr("Background"), QColorDialog::ShowAlphaChannel);
     if (!c.isValid())
         return;
     changeProfile([c](Profile &p) { p.background = c; }, tr("Background color"));

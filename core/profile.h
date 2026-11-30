@@ -16,7 +16,7 @@
 #include <QString>
 #include <QStringList>
 
-enum class ItemKind { Text, Rect, Bar, Gauge, Graph, Button };
+enum class ItemKind { Text, Rect, Bar, Gauge, Graph, Button, Image };
 
 struct Binding
 {
@@ -80,6 +80,12 @@ struct Item
     QString haEntity;
     QString haService;
     bool confirm = false;
+
+    // Image: a decorative picture (no sensor). Its fit is cover, contain or stretch, as for the
+    // background; opacity runs from 0 (invisible) to 1 (solid).
+    QString image;
+    QString imageFit = QStringLiteral("contain");
+    double opacity = 1.0;
 };
 
 // Defaults: a value per property of an item kind, keyed "<kind>.<property>" (for example "text.fontSize").
@@ -110,6 +116,7 @@ struct Profile
     // cropped), contain (whole picture, background around it) or stretch (fills, distorted).
     QString backgroundImage;
     QString backgroundFit = QStringLiteral("cover");
+    double backgroundOpacity = 1.0;  // 0 (invisible) to 1 (solid), the picture only
     QList<Item> items;
     Defaults defaults;  // this profile's own defaults (see defaults.h); the computer's fill in the rest
     Grid grid;          // the editor's guide grid (see Grid)

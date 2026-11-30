@@ -64,6 +64,7 @@ QString kindTitle(ItemKind kind)
     case ItemKind::Gauge: return QObject::tr("Gauge");
     case ItemKind::Graph: return QObject::tr("Graph");
     case ItemKind::Button: return QObject::tr("Button");
+    case ItemKind::Image: return QObject::tr("Image");
     }
     return {};
 }

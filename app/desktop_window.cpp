@@ -36,6 +36,8 @@ DesktopWindow::DesktopWindow(Feed &feed, DesktopState state, HaClient *actions, 
     }
     // Tool: a utility window. KWin is told to keep it off the taskbar (see KWinPanel).
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus | Qt::Tool);
+    // A transparent background (its alpha in the profile) shows what is behind the window.
+    setAttribute(Qt::WA_TranslucentBackground);
     setWindowTitle(QStringLiteral("Sensorlane panel"));  // the title the KWin script finds the window by
     setMinimumSize(MinWidth, MinHeight);
     const Profile &p = feed.profile();

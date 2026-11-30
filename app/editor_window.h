@@ -138,4 +138,8 @@ private:
     QPushButton *m_background = nullptr;
     QLineEdit *m_backgroundImage = nullptr;
     QComboBox *m_backgroundFit = nullptr;
+    QSpinBox *m_backgroundOpacity = nullptr;
+    QPushButton *m_backgroundOpacityReset = nullptr;
+    QPushButton *m_backgroundReset = nullptr;
+    QPushButton *m_marginReset = nullptr;
 };

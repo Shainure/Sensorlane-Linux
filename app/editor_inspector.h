@@ -22,6 +22,9 @@ class QVBoxLayout;
 // A field for the editor's panels: a small label above the control, which fills the width.
 // An optional hint is a line of small text under the control, saying what the field means.
 QWidget *editorField(const QString &label, QWidget *control, QWidget *parent = nullptr, const QString &hint = QString());
+// A control with a restore-default icon button beside it, on one row. The button is made here.
+QWidget *withRestore(QWidget *control, QPushButton *restore, const QString &tip);
+QPushButton *restoreButton(const QString &tip);
 
 // A row of fields side by side, sharing the width equally (like flex items).
 QWidget *editorRow(const QList<QWidget *> &fields, QWidget *parent = nullptr);
@@ -111,6 +114,12 @@ private:
     QPushButton *m_haPick;
     QLineEdit *m_haService;
     QCheckBox *m_confirm;
+    QLineEdit *m_image;
+    QPushButton *m_imageBrowse;
+    QPushButton *m_imageClear;
+    QComboBox *m_imageFit;
+    QSpinBox *m_opacity;
+    QPushButton *m_opacityReset;
     QStringList m_otherIds;
     QString m_currentId;  // the id of the item shown
     bool m_loading = false;

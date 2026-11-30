@@ -12,7 +12,7 @@ It is written in Qt 6 / C++ for Linux, and built and tested on KDE Plasma 6 (Way
 - **Home Assistant:** entities as sensors and text, live over WebSocket. Quick-action buttons call services, with an optional confirmation.
 - **The panel:** a borderless window. Drag it anywhere, and drag its corner to resize. Its position, size and always-on-top setting are remembered. It stays out of the taskbar.
 - **The tray icon:** the same menu as the panel. Pause or resume (also pauses Home Assistant), Edit profile, Show panel, Always on top, Restart position, Home Assistant settings, Start with the system, and Quit.
-- **The editor:** text, rectangles, bars, gauges, graphs and buttons. Undo and redo. Picture backgrounds. Units and decimals per sensor. The panel changes only when you save.
+- **The editor:** text, rectangles, bars, gauges, graphs, buttons and pictures. Undo and redo. Picture backgrounds, and transparent ones. Units and decimals per sensor. The panel changes only when you save.
 - **One copy:** starting Sensorlane again opens the editor in the running copy.
 
 ## Requirements
@@ -81,6 +81,8 @@ Pause stops sensor polling and the Home Assistant connection. Resume starts them
 - Insert > Sensor item (Ctrl+I) adds a bar, gauge, graph or text bound to a sensor. Insert > Button adds a Home Assistant button.
 - Undo and redo: Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y. Each change is one undo step, and a drag is one step.
 - Save, Save As, Open and New are in the File menu. The title shows `*` when there are unsaved changes.
+- Insert > Image adds a decorative picture with no sensor. Its Picture section sets the file, the fit (as for the background), and the opacity.
+- The background colour has an alpha channel: a transparent background shows what is behind the desktop window. The editor's preview shows transparency as a checkerboard.
 - The canvas panel sets the name, the width and height, the background colour, and a background picture. The picture fits the canvas as cover (fills and crops), contain (whole picture), or stretch (fills and distorts).
 - The editor remembers its window size and the widths of its panels (`~/.config/sensorlane/editor.ini`).
 
@@ -92,11 +94,11 @@ The bar above the canvas has a step button (1, 5, 10, 20 px; it cycles), **Show 
 
 A profile is saved as a **bundle** (`.slp`): a zip with `profile.json` at the root and the pictures in `assets/`. The file is self-contained, so it can be moved or shared as one piece. Save As writes a bundle by default. A plain `.json` profile still loads, and its pictures are read from beside it; Save As can write one if you type the `.json` extension.
 
-A profile has a name, a canvas size, a background, and a list of items. Items are `text`, `rect`, `bar`, `gauge`, `graph` and `button`. Items are drawn in order, so the first is at the back.
+A profile has a name, a canvas size, a background, and a list of items. Items are `text`, `rect`, `bar`, `gauge`, `graph`, `button` and `image`. Items are drawn in order, so the first is at the back.
 
 A numeric item binds to a sensor key (for example `cpu/total` or `mem/used_percent`) and a statistic (`now`, `min`, `max` or `avg`). A Home Assistant entity is the key `ha/<entity id>`, for example `ha/sun.sun`.
 
-In a bundle, the picture is copied in on save and read back on load, so it never depends on where the file is kept. The canvas panel shows it as `assets/<name>`.
+In a bundle, each picture (the background and each image item) is copied in on save and read back on load, so it never depends on where the file is kept. The canvas panel shows it as `assets/<name>`.
 
 Examples:
 

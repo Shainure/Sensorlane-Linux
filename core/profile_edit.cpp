@@ -65,6 +65,9 @@ Item newItem(ItemKind kind, const QString &key, const QPointF &at)
         item.rect = QRectF(at.x(), at.y(), 260, 110);
         item.area = true;
         break;
+    case ItemKind::Image:
+        item.rect = QRectF(at.x(), at.y(), 160, 120);
+        break;
     case ItemKind::Button:
         item.rect = QRectF(at.x(), at.y(), 160, 48);
         item.text = QStringLiteral("Button");

@@ -106,6 +106,8 @@ QStringList propertiesOfKind(ItemKind kind)
         return {"min", "max", "fill", "area"};
     case ItemKind::Button:
         return {"fontFamily", "fontSize", "bold", "color", "fill", "borderOn", "border", "borderWidth", "radius", "confirm"};
+    case ItemKind::Image:
+        return {};  // a picture has no defaults: its fit and opacity are set per item
     }
     return {};
 }

@@ -200,9 +200,9 @@ QString formatValue(const Item &item, const SensorHub &hub)
 
 namespace {
 
-// The background picture, read once per path. A file that is missing or unreadable is remembered
-// as null, so it is not tried again on every frame.
-QImage backgroundPicture(const QString &path)
+// A picture, read once per path. A file that is missing or unreadable is remembered as null, so it
+// is not tried again on every frame.
+QImage cachedPicture(const QString &path)
 {
     static QHash<QString, QImage> cache;
     auto it = cache.constFind(path);
@@ -211,27 +211,48 @@ QImage backgroundPicture(const QString &path)
     return it.value();
 }
 
+// Draws a picture into an area: stretched to fill it, or scaled to cover it (cut at its edge) or to
+// fit inside it (the whole picture, centred).
+void drawFitted(QPainter &p, const QRectF &area, const QImage &picture, const QString &fit)
+{
+    if (fit == QLatin1String("stretch")) {
+        p.drawImage(area, picture);
+        return;
+    }
+    const double pw = picture.width(), ph = picture.height();
+    const bool cover = fit != QLatin1String("contain");
+    const double scale = cover ? std::max(area.width() / pw, area.height() / ph)
+                               : std::min(area.width() / pw, area.height() / ph);
+    const QSizeF shown(pw * scale, ph * scale);
+    const QRectF target(QPointF(area.left() + (area.width() - shown.width()) / 2,
+                                area.top() + (area.height() - shown.height()) / 2), shown);
+    p.save();
+    p.setClipRect(area);  // a cover is cut at the area's edge
+    p.drawImage(target, picture);
+    p.restore();
+}
+
 void drawBackground(QPainter &p, const Profile &profile)
 {
     if (profile.backgroundImage.isEmpty())
         return;
-    const QImage picture = backgroundPicture(profile.backgroundImage);
+    const QImage picture = cachedPicture(profile.backgroundImage);
     if (picture.isNull())
         return;
-    const QRectF canvas(0, 0, profile.width, profile.height);
-    const double pw = picture.width(), ph = picture.height();
-    if (profile.backgroundFit == QLatin1String("stretch")) {
-        p.drawImage(canvas, picture);
-        return;
-    }
-    const bool cover = profile.backgroundFit != QLatin1String("contain");
-    const double scale = cover ? std::max(canvas.width() / pw, canvas.height() / ph)
-                               : std::min(canvas.width() / pw, canvas.height() / ph);
-    const QSizeF shown(pw * scale, ph * scale);
-    const QRectF target(QPointF((canvas.width() - shown.width()) / 2, (canvas.height() - shown.height()) / 2), shown);
     p.save();
-    p.setClipRect(canvas);  // a cover is cut at the canvas edge
-    p.drawImage(target, picture);
+    p.setOpacity(profile.backgroundOpacity);
+    drawFitted(p, QRectF(0, 0, profile.width, profile.height), picture, profile.backgroundFit);
+    p.restore();
+}
+
+void drawImageItem(QPainter &p, const Item &item)
+{
+    const QImage picture = cachedPicture(item.image);
+    if (picture.isNull() || item.opacity <= 0)
+        return;
+    p.save();
+    p.setOpacity(item.opacity);
+    drawFitted(p, item.rect, picture, item.imageFit);
     p.restore();
 }
 
@@ -274,6 +295,9 @@ QImage renderProfile(const Profile &profile, const SensorHub &hub)
             break;
         case ItemKind::Button:
             drawButton(p, item, hub);
+            break;
+        case ItemKind::Image:
+            drawImageItem(p, item);
             break;
         }
     }

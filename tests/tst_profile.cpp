@@ -50,6 +50,7 @@ void ProfileTests::roundTripKeepsItems()
     p.background = QColor(QStringLiteral("#102030"));
     p.backgroundImage = QStringLiteral("/tmp/picture.png");
     p.backgroundFit = QStringLiteral("contain");
+    p.backgroundOpacity = 0.4;
     Item bar;
     bar.id = QStringLiteral("cpu_bar");
     bar.kind = ItemKind::Bar;
@@ -85,6 +86,7 @@ void ProfileTests::roundTripKeepsItems()
     QCOMPARE(back.width, 320);
     QCOMPARE(back.backgroundImage, QStringLiteral("/tmp/picture.png"));
     QCOMPARE(back.backgroundFit, QStringLiteral("contain"));
+    QCOMPARE(back.backgroundOpacity, 0.4);
     QCOMPARE(back.background, p.background);
     QCOMPARE(back.items.size(), 2);
     const Item &b = back.items.at(0);
@@ -170,7 +172,7 @@ int runProfileTests(int argc, char **argv)
 void ProfileTests::everyPropertySurvivesSaveAndLoad()
 {
     Profile p;
-    const ItemKind kinds[] = {ItemKind::Text, ItemKind::Rect, ItemKind::Bar, ItemKind::Gauge, ItemKind::Graph, ItemKind::Button};
+    const ItemKind kinds[] = {ItemKind::Text, ItemKind::Rect, ItemKind::Bar, ItemKind::Gauge, ItemKind::Graph, ItemKind::Button, ItemKind::Image};
     for (ItemKind kind : kinds) {
         Item it;
         it.id = QStringLiteral("item-%1").arg(itemKindToString(kind));
@@ -205,6 +207,9 @@ void ProfileTests::everyPropertySurvivesSaveAndLoad()
         it.haEntity = QStringLiteral("light.kitchen");
         it.haService = QStringLiteral("light.toggle");
         it.confirm = true;
+        it.image = QStringLiteral("/pictures/badge.png");
+        it.imageFit = QStringLiteral("stretch");
+        it.opacity = 0.25;
         it.shadowOffset = QPointF(3, 4);
         it.shadowColor = QColor(13, 14, 15, 204);
         p.items.append(it);
@@ -297,6 +302,11 @@ void ProfileTests::everyPropertySurvivesSaveAndLoad()
             QCOMPARE_(a.haService, b.haService, where + " service");
             QCOMPARE_(a.confirm, b.confirm, where + " confirm");
             break;
+        case ItemKind::Image:
+            QCOMPARE_(a.image, b.image, where + " picture");
+            QCOMPARE_(a.imageFit, b.imageFit, where + " picture fit");
+            QCOMPARE_(a.opacity, b.opacity, where + " opacity");
+            break;
         }
     }
     QVERIFY2(lost.isEmpty(), qPrintable("lost on save: " + lost.join(QLatin1String(", "))));
@@ -330,6 +340,31 @@ void ProfileTests::bundleKeepsItsPicture()
     QFile extracted(back.backgroundImage);
     QVERIFY2(extracted.open(QIODevice::ReadOnly), qPrintable(back.backgroundImage));
     QCOMPARE(extracted.readAll(), bytes);
+
+    // An image item's picture is kept too. A different file with the same name gets its own copy.
+    QDir().mkpath(dir.path() + QStringLiteral("/other"));
+    const QByteArray otherBytes = QByteArray("second picture", 14);
+    const QString otherPicture = dir.path() + QStringLiteral("/other/Panel M.png");
+    QFile other(otherPicture);
+    QVERIFY(other.open(QIODevice::WriteOnly));
+    other.write(otherBytes);
+    other.close();
+    Profile withItem = p;
+    Item badge;
+    badge.id = QStringLiteral("badge");
+    badge.kind = ItemKind::Image;
+    badge.rect = QRectF(0, 0, 50, 50);
+    badge.image = otherPicture;
+    withItem.items.append(badge);
+    const QString bundleWithItem = dir.path() + QStringLiteral("/with-item.slp");
+    QVERIFY2(saveProfile(bundleWithItem, withItem, error), qPrintable(error));
+    Profile backWithItem;
+    QVERIFY2(loadProfile(bundleWithItem, backWithItem, errors), qPrintable(errors.join(QLatin1String("; "))));
+    QVERIFY(backWithItem.items.first().image.endsWith(QLatin1String("/assets/Panel M-2.png")));
+    QFile badgeFile(backWithItem.items.first().image);
+    QVERIFY2(badgeFile.open(QIODevice::ReadOnly), qPrintable(backWithItem.items.first().image));
+    QCOMPARE(badgeFile.readAll(), otherBytes);
+    QVERIFY(backWithItem.backgroundImage.endsWith(QLatin1String("/assets/Panel M.png")));
 
     // A bundle with no picture also loads.
     Profile plain;
