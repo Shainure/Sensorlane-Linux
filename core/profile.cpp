@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "profile.h"
 
+#include "bundle.h"
+
 #include <QFile>
 #include <QDir>
 #include <QFileInfo>
@@ -126,13 +128,27 @@ QStringList validateProfile(const Profile &profile)
 
 bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        errors << QStringLiteral("cannot open %1").arg(path);
-        return false;
+    // A bundle (.slp) is read from its zip; its pictures are extracted, and relative paths resolve there.
+    // A plain profile's relative paths resolve beside the file.
+    QByteArray json;
+    QString baseDir;
+    if (isBundlePath(path)) {
+        QString error;
+        if (!readBundle(path, json, baseDir, &error)) {
+            errors << error;
+            return false;
+        }
+    } else {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            errors << QStringLiteral("cannot open %1").arg(path);
+            return false;
+        }
+        json = file.readAll();
+        baseDir = QFileInfo(path).absolutePath();
     }
     QJsonParseError parse;
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parse);
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &parse);
     if (doc.isNull() || !doc.isObject()) {
         errors << QStringLiteral("%1 is not a JSON object: %2").arg(path, parse.errorString());
         return false;
@@ -153,7 +169,7 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
     }
     p.backgroundImage = root.value(QLatin1String("backgroundImage")).toString();
     if (!p.backgroundImage.isEmpty() && QFileInfo(p.backgroundImage).isRelative())
-        p.backgroundImage = QFileInfo(QFileInfo(path).absoluteDir().absoluteFilePath(p.backgroundImage)).absoluteFilePath();
+        p.backgroundImage = QDir(baseDir).absoluteFilePath(p.backgroundImage);
     p.backgroundFit = root.value(QLatin1String("backgroundFit")).toString(p.backgroundFit);
     if (p.backgroundFit != QLatin1String("cover") && p.backgroundFit != QLatin1String("contain")
         && p.backgroundFit != QLatin1String("stretch"))
@@ -340,6 +356,14 @@ QByteArray profileToJson(const Profile &profile)
 
 bool saveProfile(const QString &path, const Profile &profile, QString &error)
 {
+    if (isBundlePath(path)) {
+        QString why;
+        if (!writeBundle(path, profile, &why)) {
+            error = why;
+            return false;
+        }
+        return true;
+    }
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         error = QStringLiteral("cannot write %1").arg(path);

@@ -29,6 +29,7 @@ class ProfileTests : public QObject
 
 private slots:
     void everyPropertySurvivesSaveAndLoad();
+    void bundleKeepsItsPicture();
     void roundTripKeepsItems();
     void validatorFindsProblems();
     void rejectsWrongFormat();
@@ -296,6 +297,45 @@ void ProfileTests::everyPropertySurvivesSaveAndLoad()
         }
     }
     QVERIFY2(lost.isEmpty(), qPrintable("lost on save: " + lost.join(QLatin1String(", "))));
+}
+
+// A bundle (.slp) holds the profile and its picture: it loads from anywhere, and the picture comes back unchanged.
+void ProfileTests::bundleKeepsItsPicture()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray bytes = QByteArray("\x89PNG fake picture bytes \x00\x01\x02", 32);
+    const QString picture = dir.path() + QStringLiteral("/Panel M.png");
+    QFile source(picture);
+    QVERIFY(source.open(QIODevice::WriteOnly));
+    source.write(bytes);
+    source.close();
+
+    Profile p;
+    p.name = QStringLiteral("Bundled");
+    p.backgroundImage = picture;
+    const QString bundle = dir.path() + QStringLiteral("/panel.slp");
+    QString error;
+    QVERIFY2(saveProfile(bundle, p, error), qPrintable(error));
+
+    // The picture is inside the zip under assets/; the profile refers to it relatively.
+    Profile back;
+    QStringList errors;
+    QVERIFY2(loadProfile(bundle, back, errors), qPrintable(errors.join(QLatin1String("; "))));
+    QCOMPARE(back.name, QStringLiteral("Bundled"));
+    QVERIFY(back.backgroundImage.endsWith(QLatin1String("/assets/Panel M.png")));
+    QFile extracted(back.backgroundImage);
+    QVERIFY2(extracted.open(QIODevice::ReadOnly), qPrintable(back.backgroundImage));
+    QCOMPARE(extracted.readAll(), bytes);
+
+    // A bundle with no picture also loads.
+    Profile plain;
+    plain.name = QStringLiteral("No picture");
+    QVERIFY(saveProfile(dir.path() + QStringLiteral("/plain.slp"), plain, error));
+    Profile again;
+    QVERIFY(loadProfile(dir.path() + QStringLiteral("/plain.slp"), again, errors));
+    QCOMPARE(again.name, QStringLiteral("No picture"));
+    QVERIFY(again.backgroundImage.isEmpty());
 }
 
 #include "tst_profile.moc"

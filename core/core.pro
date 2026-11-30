@@ -1,6 +1,6 @@
 TEMPLATE = lib
 CONFIG += staticlib c++17
-QT += core gui network websockets dbus
+QT += core core-private gui network websockets dbus
 TARGET = sensorlane-core
 DESTDIR = $$OUT_PWD/../lib
 INCLUDEPATH += $$PWD
@@ -15,6 +15,7 @@ HEADERS += \
     secret_store.h \
     names.h \
     layers.h \
+    bundle.h \
     renderer.h
 SOURCES += \
     sysfs.cpp \
@@ -33,4 +34,5 @@ SOURCES += \
     secret_store.cpp \
     names.cpp \
     layers.cpp \
+    bundle.cpp \
     renderer.cpp

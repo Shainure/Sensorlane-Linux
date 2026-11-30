@@ -3,6 +3,7 @@
 
 #include "editor_canvas.h"
 #include "profile_edit.h"
+#include "bundle.h"
 #include "layers.h"
 #include "desktop_window.h"
 #include "desktop_state.h"
@@ -346,7 +347,8 @@ void EditorWindow::buildMenus()
     file->addAction(tr("&Open…"), QKeySequence::Open, this, [this] {
         if (!maybeDiscard())
             return;
-        const QString path = QFileDialog::getOpenFileName(this, tr("Open profile"), QString(), tr("Profiles (*.json)"));
+        const QString path = QFileDialog::getOpenFileName(this, tr("Open profile"), QString(),
+                                                          tr("Profiles (*.slp *.json)"));
         if (!path.isEmpty())
             openFile(path);
     });
@@ -431,12 +433,14 @@ bool EditorWindow::save()
 
 bool EditorWindow::saveAs()
 {
-    QString path = QFileDialog::getSaveFileName(this, tr("Save profile"), m_doc.path().isEmpty() ? QStringLiteral("profile.json") : m_doc.path(),
-                                                tr("Profiles (*.json)"));
+    // A new profile is saved as a bundle (.slp): the profile and its pictures in one file. A plain .json
+    // profile (pictures beside it) is kept when that is what the file already is or what is typed.
+    QString path = QFileDialog::getSaveFileName(this, tr("Save profile"), m_doc.path().isEmpty() ? QStringLiteral("profile.slp") : m_doc.path(),
+                                                tr("Profile bundle (*.slp);;Plain profile (*.json)"));
     if (path.isEmpty())
         return false;
-    if (!path.endsWith(QLatin1String(".json")))
-        path += QLatin1String(".json");
+    if (!path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive) && !path.endsWith(QLatin1String(".slp"), Qt::CaseInsensitive))
+        path += QLatin1String(".slp");
     m_doc.setPath(path);
     return save();
 }
@@ -587,8 +591,9 @@ void EditorWindow::refreshCanvasPanel()
     m_canvasHeight->setValue(p.height);
     m_background->setText(p.background.name(QColor::HexRgb));
     m_background->setStyleSheet(QStringLiteral("text-align: left; padding-left: 8px; background: %1;").arg(p.background.name(QColor::HexRgb)));
-    if (m_backgroundImage->text() != p.backgroundImage)
-        m_backgroundImage->setText(p.backgroundImage);
+    const QString shown = pictureLabel(p.backgroundImage);
+    if (m_backgroundImage->text() != shown)
+        m_backgroundImage->setText(shown);
     m_backgroundFit->setCurrentIndex(std::max(0, m_backgroundFit->findData(p.backgroundFit)));
     m_loadingPanel = false;
 }

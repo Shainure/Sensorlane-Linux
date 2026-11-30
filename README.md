@@ -86,17 +86,19 @@ Pause stops sensor polling and the Home Assistant connection. Resume starts them
 
 ## Profiles
 
-A profile is a JSON file with the format `"sensorlane.profile/1"`. It has a name, a canvas size, a background, and a list of items. Items are `text`, `rect`, `bar`, `gauge`, `graph` and `button`. Items are drawn in order, so the first is at the back.
+A profile is saved as a **bundle** (`.slp`): a zip with `profile.json` at the root and the pictures in `assets/`. The file is self-contained, so it can be moved or shared as one piece. Save As writes a bundle by default. A plain `.json` profile still loads, and its pictures are read from beside it; Save As can write one if you type the `.json` extension.
+
+A profile has a name, a canvas size, a background, and a list of items. Items are `text`, `rect`, `bar`, `gauge`, `graph` and `button`. Items are drawn in order, so the first is at the back.
 
 A numeric item binds to a sensor key (for example `cpu/total` or `mem/used_percent`) and a statistic (`now`, `min`, `max` or `avg`). A Home Assistant entity is the key `ha/<entity id>`, for example `ha/sun.sun`.
 
-A background picture given by a relative path is read from the profile's folder, and the editor saves it that way when the picture is in that folder. A profile folder can be moved as a whole.
+In a bundle, the picture is copied in on save and read back on load, so it never depends on where the file is kept. The canvas panel shows it as `assets/<name>`.
 
 Examples:
 
 - `examples/demo.json`: a demo with sensors every machine has, and `sun.sun` from Home Assistant.
 - `examples/starter.json`: system sensors only. The installer copies it to `~/.local/share/sensorlane/`, where the app finds it when no profile has been chosen.
-- `examples/megu/profile.json`: a port of an InfoPanel 1.x template, with the picture next to it.
+- `examples/megu.slp`: a port of an InfoPanel 1.x template, with its picture inside the bundle.
 
 ### Importing an InfoPanel 1.x profile
 
