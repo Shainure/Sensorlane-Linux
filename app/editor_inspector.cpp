@@ -528,7 +528,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
         change(tr("Picture fit"), [fit](Item &i) { i.imageFit = fit; });
     });
     connect(m_opacity, &QSpinBox::valueChanged, this, [this](int v) {
-        if (!m_loading) change(tr("Opacity"), [v](Item &i) { i.opacity = v / 100.0; }, QStringLiteral("opacity"));
+        if (!m_loading) change(tr("Opacity"), [v](Item &i) { i.opacity = v / 100.0; }, QStringLiteral("opacity:") + m_currentId);
     });
     connect(m_opacityReset, &QPushButton::clicked, this, [this] { change(tr("Opacity"), [](Item &i) { i.opacity = 1.0; }); });
     connect(m_stat, &QComboBox::currentIndexChanged, this, [this](int idx) {
@@ -785,7 +785,8 @@ void Inspector::setItem(const Item *item, const QStringList &otherIds, const QSt
     setTextIfChanged(m_haService, item->haService);
     m_confirm->setChecked(item->confirm);
     m_image->setToolTip(item->image);
-    setTextIfChanged(m_image, QFileInfo(item->image).fileName());
+    const QFileInfo picture(item->image);
+    setTextIfChanged(m_image, picture.fileName() + (item->image.isEmpty() || picture.exists() ? QString() : tr(" (missing)")));
     m_imageFit->setCurrentIndex(std::max(0, m_imageFit->findData(item->imageFit)));
     m_opacity->setValue(qRound(item->opacity * 100));
     m_loading = false;

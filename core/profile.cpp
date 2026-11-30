@@ -287,9 +287,9 @@ QByteArray profileToJson(const Profile &profile)
     if (!profile.backgroundImage.isEmpty()) {
         root.insert(QStringLiteral("backgroundImage"), profile.backgroundImage);
         root.insert(QStringLiteral("backgroundFit"), profile.backgroundFit);
-        if (profile.backgroundOpacity != 1.0)
-            root.insert(QStringLiteral("backgroundOpacity"), profile.backgroundOpacity);
     }
+    if (profile.backgroundOpacity != 1.0)
+        root.insert(QStringLiteral("backgroundOpacity"), profile.backgroundOpacity);
 
     QJsonArray items;
     for (const Item &item : profile.items) {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "renderer.h"
 
+#include <QDateTime>
+#include <QFileInfo>
 #include <QFont>
 #include <QPainter>
 #include <QPainterPath>
@@ -202,13 +204,22 @@ namespace {
 
 // A picture, read once per path. A file that is missing or unreadable is remembered as null, so it
 // is not tried again on every frame.
+// The cache follows the file: a picture overwritten on disk is read again at the next frame.
 QImage cachedPicture(const QString &path)
 {
-    static QHash<QString, QImage> cache;
+    struct Entry {
+        QDateTime modified;
+        qint64 size = -1;
+        QImage image;
+    };
+    static QHash<QString, Entry> cache;
+    const QFileInfo info(path);
+    if (!info.exists())
+        return QImage();
     auto it = cache.constFind(path);
-    if (it == cache.constEnd())
-        it = cache.insert(path, QImage(path));
-    return it.value();
+    if (it == cache.constEnd() || it->modified != info.lastModified() || it->size != info.size())
+        it = cache.insert(path, Entry{info.lastModified(), info.size(), QImage(path)});
+    return it->image;
 }
 
 // Draws a picture into an area: stretched to fill it, or scaled to cover it (cut at its edge) or to
@@ -220,7 +231,7 @@ void drawFitted(QPainter &p, const QRectF &area, const QImage &picture, const QS
         return;
     }
     const double pw = picture.width(), ph = picture.height();
-    const bool cover = fit != QLatin1String("contain");
+    const bool cover = fit == QLatin1String("cover");  // any other value is contain, as the inspector shows it
     const double scale = cover ? std::max(area.width() / pw, area.height() / ph)
                                : std::min(area.width() / pw, area.height() / ph);
     const QSizeF shown(pw * scale, ph * scale);

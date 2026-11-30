@@ -87,6 +87,15 @@ void ProfileTests::roundTripKeepsItems()
     QCOMPARE(back.backgroundImage, QStringLiteral("/tmp/picture.png"));
     QCOMPARE(back.backgroundFit, QStringLiteral("contain"));
     QCOMPARE(back.backgroundOpacity, 0.4);
+    // The picture opacity is kept even with no picture chosen yet.
+    Profile noPicture;
+    noPicture.backgroundOpacity = 0.3;
+    const QString noPictureFile = dir.path() + QStringLiteral("/no-picture.json");
+    QString noPictureError;
+    QVERIFY(saveProfile(noPictureFile, noPicture, noPictureError));
+    Profile noPictureBack;
+    QVERIFY2(loadProfile(noPictureFile, noPictureBack, errors), qPrintable(errors.join(QLatin1String("; "))));
+    QCOMPARE(noPictureBack.backgroundOpacity, 0.3);
     QCOMPARE(back.background, p.background);
     QCOMPARE(back.items.size(), 2);
     const Item &b = back.items.at(0);

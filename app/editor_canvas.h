@@ -60,6 +60,7 @@ private:
     Grid m_grid;
     bool m_showGrid = false;
     QImage m_frame;
+    QPixmap m_checker;      // the tile behind a transparent canvas
     QPixmap m_frameScaled;  // the frame at the size it is shown: scaled once, not on every paint
     int m_selected = -1;
     double m_scale = 1.0;
