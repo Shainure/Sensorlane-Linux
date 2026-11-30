@@ -66,8 +66,8 @@ void fillWidth(QWidget *w)
 }  // namespace
 
 namespace {
-// Labels and hints: the text colour at about 70% opacity, as InfoPanel does (its Opacity = 0.7).
-// Dark themes make the palette's "mid" colour too dark to read.
+// Labels and hints: the text color at about 70% opacity, as InfoPanel does (its Opacity = 0.7).
+// Dark themes make the palette's "mid" color too dark to read.
 void setMutedText(QLabel *label)
 {
     QPalette palette = label->palette();
@@ -77,7 +77,7 @@ void setMutedText(QLabel *label)
     label->setPalette(palette);
 }
 
-// The info icon: a round outline with an "i", in the label's colour, 16 px across. Hovering shows
+// The info icon: a round outline with an "i", in the label's color, 16 px across. Hovering shows
 // the hint at once; a click pins it open until the next click.
 class InfoIcon : public QWidget
 {
@@ -267,15 +267,15 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_fit = new QPushButton(tr("Fit to text"));
     m_fit->setToolTip(tr("Set the width to the text as it is now"));
 
-    m_color = colorButton(tr("Text colour"));
-    m_fill = colorButton(tr("Fill colour"));
-    m_background = colorButton(tr("Track colour"));
-    m_border = colorButton(tr("Border colour"));
+    m_color = colorButton(tr("Text color"));
+    m_fill = colorButton(tr("Fill color"));
+    m_background = colorButton(tr("Track color"));
+    m_border = colorButton(tr("Border color"));
     m_track = new QCheckBox(tr("On"));
     m_shadow = new QCheckBox(tr("On"));
     m_shadowX = spin(-200, 200, 0, 1);
     m_shadowY = spin(-200, 200, 0, 1);
-    m_shadowColor = colorButton(tr("Shadow colour"));
+    m_shadowColor = colorButton(tr("Shadow color"));
     m_showUnit = new QCheckBox(tr("On"));
     m_hasBorder = new QCheckBox(tr("On"));
     m_borderWidth = spin(0, 100, 1, 0.5);
@@ -285,6 +285,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_sweep = spin(-360, 360, 0, 5);
     m_thickness = spin(1, 500, 0, 1);
     m_area = new QCheckBox(tr("On"));
+    m_vertical = new QCheckBox(tr("On"));
 
     m_haEntity = new QLineEdit;
     m_haEntity->setPlaceholderText(tr("light.kitchen"));
@@ -328,39 +329,41 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     addPart(editorField(tr("Text pattern"), m_text, nullptr,
                         tr("{value} is the number or text, {unit} is the unit. Example: CPU {value}{unit}")), Text);
     addPart(editorRow({editorField(tr("Font"), m_font), editorField(tr("Size (px)"), m_fontSize)}), Labelled);
-    addPart(editorRow({editorField(tr("Alignment"), m_align), editorField(tr("Bold"), m_bold)}), Labelled);
-    addPart(editorField(tr("Text colour"), m_color), Text | Button);
+    addPart(editorField(tr("Bold"), m_bold), Labelled);
+    addPart(editorField(tr("Alignment"), m_align, nullptr, tr("Text is aligned in its width. A button always centers its label.")), Text);
+    addPart(editorField(tr("Text color"), m_color), Text | Button);
 
     addHeading(tr("Shadow"), Text);
     addPart(editorField(tr("Shadow"), m_shadow, nullptr,
-                        tr("A copy of the text in another colour, drawn under it and moved by the offsets.")), Text);
+                        tr("A copy of the text in another color, drawn under it and moved by the offsets.")), Text);
     addPart(editorRow({editorField(tr("Offset X (px)"), m_shadowX), editorField(tr("Offset Y (px)"), m_shadowY)}), Text);
-    addPart(editorField(tr("Shadow colour"), m_shadowColor), Text);
+    addPart(editorField(tr("Shadow color"), m_shadowColor), Text);
 
-    addHeading(tr("Value"), Sensor);
-    addPart(editorField(tr("Decimal places"), m_decimals, nullptr, tr("0 shows 2 for 2.8.")), Sensor);
+    addHeading(tr("Value"), Text);
+    addPart(editorField(tr("Decimal places"), m_decimals, nullptr, tr("0 shows 2 for 2.8.")), Text);
     auto *unitBox = new QWidget;
     auto *unitRow = new QHBoxLayout(unitBox);
     unitRow->setContentsMargins(0, 0, 0, 0);
     unitRow->addWidget(m_unit);
     unitRow->addWidget(m_unitReset);
     unitRow->addStretch(1);
-    addPart(editorField(tr("Unit"), unitBox, nullptr, tr("The sensor's unit, shown here. Change it freely; the reset button brings the sensor's back.")), Sensor);
-    addPart(editorField(tr("Show unit"), m_showUnit), Sensor);
+    addPart(editorField(tr("Unit"), unitBox, nullptr, tr("The sensor's unit, shown here. Change it freely; the reset button brings the sensor's back.")), Text);
+    addPart(editorField(tr("Show unit"), m_showUnit), Text);
 
     addHeading(tr("Scale"), Range);
 
     addPart(editorRow({editorField(tr("Minimum value"), m_min), editorField(tr("Maximum value"), m_max)}), Range);
 
-    addHeading(tr("Colours"), Rect | Bar | Gauge | Graph);
-    addPart(editorField(tr("Fill colour"), m_fill, nullptr, tr("The bar, arc or line.")), Rect | Bar | Gauge | Graph | Button);
+    addHeading(tr("Colors"), Rect | Bar | Gauge | Graph);
+    addPart(editorField(tr("Fill color"), m_fill, nullptr, tr("The bar, arc or line.")), Rect | Bar | Gauge | Graph | Button);
     addPart(editorField(tr("Track"), m_track, nullptr, tr("The empty part of a bar or arc. Off means transparent.")), Bar | Gauge);
-    addPart(editorField(tr("Track colour"), m_background), Bar | Gauge);
+    addPart(editorField(tr("Track color"), m_background), Bar | Gauge);
 
     addHeading(tr("Shape"), Rect | Bar);
     addPart(editorField(tr("Corner radius (px)"), m_radius), Rect | Bar | Button);
-    addPart(editorField(tr("Border"), m_hasBorder), Rect | Bar);
-    addPart(editorRow({editorField(tr("Border colour"), m_border), editorField(tr("Border width (px)"), m_borderWidth)}), Rect | Bar);
+    addPart(editorField(tr("Border"), m_hasBorder), Rect | Bar | Button);
+    addPart(editorRow({editorField(tr("Border color"), m_border), editorField(tr("Border width (px)"), m_borderWidth)}), Rect | Bar | Button);
+    addPart(editorField(tr("Vertical"), m_vertical, nullptr, tr("The bar fills from the bottom up.")), Bar);
 
     addHeading(tr("Arc"), Gauge);
     addPart(editorRow({editorField(tr("Start (degrees)"), m_startAngle, nullptr, tr("0 is at 3 o'clock.")),
@@ -492,8 +495,14 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
         if (!m_loading) change(tr("Unit"), [u = m_unit->text().trimmed(), d = m_defaultUnit](Item &i) { i.unit = (u == d) ? QString() : u; });
     });
     connect(m_hasBorder, &QCheckBox::toggled, this, [this](bool on) {
-        if (!m_loading) change(tr("Border"), [on](Item &i) { i.border = on ? QColor(Qt::white) : QColor(); });
+        // Same rule as the defaults: a border needs a color and a width to be drawn.
+        if (!m_loading) change(tr("Border"), [on](Item &i) {
+            i.border = on ? (i.border.isValid() ? i.border : QColor(Qt::white)) : QColor();
+            if (on && i.borderWidth <= 0)
+                i.borderWidth = 1;
+        });
     });
+    connect(m_vertical, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Vertical"), [on](Item &i) { i.vertical = on; }); });
     connect(m_borderWidth, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Border width"), [v](Item &i) { i.borderWidth = v; }, QStringLiteral("borderWidth")); });
     connect(m_radius, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Corner radius"), [v](Item &i) { i.radius = v; }, QStringLiteral("radius")); });
     connect(m_startAngle, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Start angle"), [v](Item &i) { i.startAngle = v; }, QStringLiteral("startAngle")); });
@@ -501,8 +510,8 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     connect(m_thickness, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Thickness"), [v](Item &i) { i.thickness = v; }, QStringLiteral("thickness")); });
     connect(m_area, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Fill under the line"), [on](Item &i) { i.area = on; }); });
 
-    pickColor(m_color, tr("Text colour"), [](Item &i, const QColor &c) { i.color = c; });
-    pickColor(m_shadowColor, tr("Shadow colour"), [](Item &i, const QColor &c) { i.shadowColor = c; });
+    pickColor(m_color, tr("Text color"), [](Item &i, const QColor &c) { i.color = c; });
+    pickColor(m_shadowColor, tr("Shadow color"), [](Item &i, const QColor &c) { i.shadowColor = c; });
     connect(m_shadow, &QCheckBox::toggled, this, [this](bool on) {
         if (m_loading)
             return;
@@ -523,14 +532,14 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     connect(m_shadowY, &QDoubleSpinBox::valueChanged, this, [this](double v) {
         if (!m_loading) change(tr("Shadow offset"), [v](Item &i) { i.shadowOffset.setY(v); }, QStringLiteral("shadowY"));
     });
-    pickColor(m_fill, tr("Fill colour"), [](Item &i, const QColor &c) { i.fill = c; });
+    pickColor(m_fill, tr("Fill color"), [](Item &i, const QColor &c) { i.fill = c; });
     connect(m_track, &QCheckBox::toggled, this, [this](bool on) {
         if (m_loading)
             return;
         change(tr("Track"), [on](Item &i) {
             QColor c = i.background;
             if (on) {
-                // Keep the colour it had (turning off only makes it transparent). A never-set track is black with alpha 0.
+                // Keep the color it had (turning off only makes it transparent). A never-set track is black with alpha 0.
                 if (c.rgb() == 0 && c.alpha() == 0)
                     c = QColor(0x2a, 0x2a, 0x30);
                 c.setAlpha(255);
@@ -540,8 +549,8 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
             i.background = c;
         });
     });
-    pickColor(m_background, tr("Track colour"), [](Item &i, const QColor &c) { i.background = c; }, false);
-    pickColor(m_border, tr("Border colour"), [](Item &i, const QColor &c) { i.border = c; });
+    pickColor(m_background, tr("Track color"), [](Item &i, const QColor &c) { i.background = c; }, false);
+    pickColor(m_border, tr("Border color"), [](Item &i, const QColor &c) { i.border = c; });
     setItem(nullptr, {});
 }
 
@@ -576,9 +585,9 @@ QPushButton *Inspector::colorButton(const QString &tooltip)
 
 void Inspector::setColor(QPushButton *button, const QColor &c)
 {
-    if (button->property("colour").value<QColor>() == c)
+    if (button->property("color").value<QColor>() == c)
         return;  // unchanged: restyling a button is slow, so skip it
-    button->setProperty("colour", c);
+    button->setProperty("color", c);
     button->setText(c.isValid() ? c.name(c.alpha() == 255 ? QColor::HexRgb : QColor::HexArgb) : tr("none"));
     button->setStyleSheet(c.isValid() ? QStringLiteral("text-align: left; padding-left: 8px; background: %1;").arg(c.name(QColor::HexRgb))
                                       : QString());
@@ -587,8 +596,8 @@ void Inspector::setColor(QPushButton *button, const QColor &c)
 void Inspector::pickColor(QPushButton *button, const QString &label, std::function<void(Item &, const QColor &)> apply, bool withAlpha)
 {
     connect(button, &QPushButton::clicked, this, [this, button, label, apply, withAlpha] {
-        // A transparent colour starts the dialog opaque: otherwise the picked colour keeps alpha 0 and stays invisible.
-        QColor start = button->property("colour").value<QColor>();
+        // A transparent color starts the dialog opaque: otherwise the picked color keeps alpha 0 and stays invisible.
+        QColor start = button->property("color").value<QColor>();
         if (!start.isValid() || start.alpha() == 0)
             start = QColor(Qt::white);
         const QColorDialog::ColorDialogOptions options = withAlpha ? QColorDialog::ShowAlphaChannel : QColorDialog::ColorDialogOptions();
@@ -679,6 +688,7 @@ void Inspector::setItem(const Item *item, const QStringList &otherIds, const QSt
     m_sweep->setValue(item->sweep);
     m_thickness->setValue(item->thickness);
     m_area->setChecked(item->area);
+    m_vertical->setChecked(item->vertical);
     setTextIfChanged(m_haEntity, item->haEntity);
     setTextIfChanged(m_haService, item->haService);
     m_confirm->setChecked(item->confirm);

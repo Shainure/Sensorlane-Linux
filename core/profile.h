@@ -7,6 +7,8 @@
 
 #include <QByteArray>
 #include <QColor>
+#include <QMap>
+#include <QVariant>
 #include <QList>
 #include <QPointF>
 #include <QRectF>
@@ -48,7 +50,7 @@ struct Item
     QString unit;
     bool showUnit = true;
 
-    // Colours. fill: the bar, the gauge's value arc, the graph's line. background: the bar's
+    // Colors. fill: the bar, the gauge's value arc, the graph's line. background: the bar's
     // track and the gauge's track. border: the outline of rect and bar.
     QColor color = QColor(Qt::white);
     QColor fill = QColor(Qt::green);
@@ -80,6 +82,14 @@ struct Item
     bool confirm = false;
 };
 
+// Defaults: a value per property of an item kind, keyed "<kind>.<property>" (for example "text.fontSize").
+// See defaults.h for the rules.
+struct Defaults
+{
+    QMap<QString, QVariant> values;
+    bool isEmpty() const { return values.isEmpty(); }
+};
+
 struct Profile
 {
     QString name = QStringLiteral("Untitled");
@@ -91,6 +101,7 @@ struct Profile
     QString backgroundImage;
     QString backgroundFit = QStringLiteral("cover");
     QList<Item> items;
+    Defaults defaults;  // this profile's own defaults (see defaults.h); the computer's fill in the rest
 
     // Every key the visible items read.
     QSet<QString> keys() const;

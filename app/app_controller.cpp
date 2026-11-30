@@ -219,6 +219,14 @@ void AppController::openHaSettings()
     m_haSettings->show();
 }
 
+void AppController::setComputerDefaults(const Defaults &defaults)
+{
+    m_computerDefaults = defaults;
+    QString error;
+    if (!saveComputerDefaults(defaults, &error))
+        qWarning("%s", qPrintable(error));
+}
+
 void AppController::renameSensor(const QString &key, const QString &name)
 {
     QHash<QString, QString> renames = sensorRenames();

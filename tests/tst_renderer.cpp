@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The renderer draws a profile from the hub's values. Checked on fixtures: a bar's fill is at
-// the right place and colour, and a value that is missing draws "--".
+// the right place and color, and a value that is missing draws "--".
 #include "renderer.h"
 #include "sources.h"
 

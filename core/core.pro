@@ -16,6 +16,7 @@ HEADERS += \
     names.h \
     layers.h \
     bundle.h \
+    defaults.h \
     renderer.h
 SOURCES += \
     sysfs.cpp \
@@ -35,4 +36,5 @@ SOURCES += \
     names.cpp \
     layers.cpp \
     bundle.cpp \
+    defaults.cpp \
     renderer.cpp

@@ -100,6 +100,7 @@ private:
     QDoubleSpinBox *m_borderWidth, *m_radius;
     QDoubleSpinBox *m_startAngle, *m_sweep, *m_thickness;
     QCheckBox *m_area;
+    QCheckBox *m_vertical = nullptr;
     QLineEdit *m_haEntity;
     QPushButton *m_haPick;
     QLineEdit *m_haService;

@@ -2,6 +2,7 @@
 #include "profile.h"
 
 #include "bundle.h"
+#include "defaults.h"
 
 #include <QFile>
 #include <QDir>
@@ -43,7 +44,7 @@ QString statToString(Stat s)
     return QStringLiteral("now");
 }
 
-// Reads a colour member, or keeps the default when absent. Sets *ok false when it is not a colour.
+// Reads a color member, or keeps the default when absent. Sets *ok false when it is not a color.
 bool readColor(const QJsonObject &o, const char *name, QColor &out)
 {
     if (!o.contains(QLatin1String(name)))
@@ -164,13 +165,14 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
     p.width = root.value(QLatin1String("width")).toInt(p.width);
     p.height = root.value(QLatin1String("height")).toInt(p.height);
     if (!readColor(root, "background", p.background)) {
-        errors << QStringLiteral("background is not a colour");
+        errors << QStringLiteral("background is not a color");
         return false;
     }
     p.backgroundImage = root.value(QLatin1String("backgroundImage")).toString();
     if (!p.backgroundImage.isEmpty() && QFileInfo(p.backgroundImage).isRelative())
         p.backgroundImage = QDir(baseDir).absoluteFilePath(p.backgroundImage);
     p.backgroundFit = root.value(QLatin1String("backgroundFit")).toString(p.backgroundFit);
+    p.defaults = defaultsFromJson(root.value(QLatin1String("defaults")).toObject());
     if (p.backgroundFit != QLatin1String("cover") && p.backgroundFit != QLatin1String("contain")
         && p.backgroundFit != QLatin1String("stretch"))
         errors << QStringLiteral("backgroundFit must be cover, contain or stretch");
@@ -215,7 +217,7 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
         if (!shadow.isEmpty()) {
             item.shadowOffset = QPointF(shadow.value(QLatin1String("x")).toDouble(), shadow.value(QLatin1String("y")).toDouble());
             if (!readColor(shadow, "color", item.shadowColor))
-                errors << QStringLiteral("item %1: the shadow colour is not valid").arg(item.id);
+                errors << QStringLiteral("item %1: the shadow color is not valid").arg(item.id);
         }
 
         bool colorsOk = readColor(o, "color", item.color) && readColor(o, "fill", item.fill)
@@ -223,7 +225,7 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
         if (o.contains(QLatin1String("border")))
             colorsOk = colorsOk && readColor(o, "border", item.border);
         if (!colorsOk)
-            errors << QStringLiteral("item %1: a colour is not valid").arg(item.id);
+            errors << QStringLiteral("item %1: a color is not valid").arg(item.id);
         item.borderWidth = o.value(QLatin1String("borderWidth")).toDouble(item.borderWidth);
         item.radius = o.value(QLatin1String("radius")).toDouble(item.radius);
         item.startAngle = o.value(QLatin1String("startAngle")).toDouble(item.startAngle);
@@ -254,6 +256,8 @@ QByteArray profileToJson(const Profile &profile)
     root.insert(QStringLiteral("width"), profile.width);
     root.insert(QStringLiteral("height"), profile.height);
     root.insert(QStringLiteral("background"), colorText(profile.background));
+    if (!profile.defaults.isEmpty())
+        root.insert(QStringLiteral("defaults"), defaultsToJson(profile.defaults));
     if (!profile.backgroundImage.isEmpty()) {
         root.insert(QStringLiteral("backgroundImage"), profile.backgroundImage);
         root.insert(QStringLiteral("backgroundFit"), profile.backgroundFit);

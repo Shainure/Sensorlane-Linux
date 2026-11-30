@@ -3,6 +3,7 @@
 // Every view gets the same frames from here, so an edit shows on the panel at once and a save reloads it.
 #pragma once
 
+#include "defaults.h"
 #include "feed.h"
 #include "homeassistant.h"
 #include "profile.h"
@@ -29,6 +30,10 @@ public:
     Feed &feed() { return m_feed; }
     const QString &profilePath() const { return m_path; }
     bool paused() const { return m_paused; }
+
+    // This computer's defaults (see defaults.h). Saved when set.
+    Defaults computerDefaults() const { return m_computerDefaults; }
+    void setComputerDefaults(const Defaults &defaults);
 
     // Shows a profile on the panel. The path is remembered for the next start.
     void setProfile(const Profile &profile, const QString &path);
@@ -63,6 +68,7 @@ private:
     QTimer m_changed;    // a Home Assistant change: redraw soon, once for a burst
     bool m_paused = false;
     QString m_path;      // the panel's profile file, empty for the default
+    Defaults m_computerDefaults = loadComputerDefaults();
 
     TrayItem *m_tray = nullptr;
     QMenu *m_trayMenu = nullptr;

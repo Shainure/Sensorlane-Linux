@@ -82,12 +82,12 @@ private:
     void showFrame(const QImage &frame);  // the canvas's picture
     void renderDraft();                   // the unsaved profile, drawn with the current readings
 
-    // The canvas panel: the profile's name, size, background colour and picture.
+    // The canvas panel: the profile's name, size, background color and picture.
     QWidget *buildCanvasPanel();
     void refreshCanvasPanel();
     void changeProfile(const std::function<void(Profile &)> &change, const QString &label, const QString &mergeKey = QString());
     void pickBackgroundImage();
-    void pickBackgroundColour();
+    void pickBackgroundColor();
 
     AppController &m_app;
     Feed &m_feed;  // the app's one feed: the same readings as the panel
@@ -104,6 +104,8 @@ private:
     void dropLayer(const QString &key, bool isGroup, QTreeWidgetItem *target, LayerDrop where);
     void groupSelected();
     void fitAllTextWidths();
+    void applyDefaultsToPanel();
+    void applyDefaultPropertyToPanel(const QString &key, const QVariant &value);
     void setAllGroupsOpen(bool open);
     Inspector *m_inspector;
     QString m_selectedId;
@@ -111,7 +113,8 @@ private:
     bool m_editing = false;
     bool m_loadingPanel = false;
     QSplitter *m_splitter = nullptr;
-    QTabWidget *m_tabs = nullptr;      // Item and Canvas
+    QTabWidget *m_tabs = nullptr;      // Item, Canvas and Defaults
+    class DefaultsPanel *m_defaults = nullptr;
     bool m_hadSelection = false;       // the tab follows the selection when it starts or stops
     bool m_closing = false;  // set while the window is being destroyed: its edits are no longer applied
     QLineEdit *m_profileName = nullptr;

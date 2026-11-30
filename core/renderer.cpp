@@ -50,7 +50,7 @@ void drawText(QPainter &p, const Item &item, const SensorHub &hub)
     else if (item.align == QLatin1String("right")) align |= Qt::AlignRight;
     else                                           align |= Qt::AlignLeft;
     const QString text = formatValue(item, hub);
-    // The shadow is the same text in its own colour, moved by its offset, drawn first (under the text).
+    // The shadow is the same text in its own color, moved by its offset, drawn first (under the text).
     if (item.shadowColor.isValid()) {
         p.setPen(item.shadowColor);
         p.drawText(item.rect.translated(item.shadowOffset), align | Qt::TextDontClip, text);

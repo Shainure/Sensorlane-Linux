@@ -4,6 +4,8 @@
 #include "editor_canvas.h"
 #include "profile_edit.h"
 #include "bundle.h"
+#include "defaults.h"
+#include "defaults_panel.h"
 #include "layers.h"
 #include "desktop_window.h"
 #include "desktop_state.h"
@@ -208,7 +210,24 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     m_tabs = new QTabWidget;
     m_tabs->addTab(scrolled(itemContent), tr("Item"));
     m_tabs->addTab(scrolled(canvasContent), tr("Canvas"));
-    m_tabs->setMinimumWidth(300);
+    // The defaults for new items, and for Apply to current panel: this profile's, then this computer's.
+    m_defaults = new DefaultsPanel;
+    m_defaults->onChanged = [this](const Defaults &profile, const Defaults &computer) {
+        if (!(defaultsToJson(profile) == defaultsToJson(m_doc.profile().defaults))) {
+            Profile next = m_doc.profile();
+            next.defaults = profile;
+            m_doc.apply(next, tr("Change defaults"));
+        }
+        if (!(defaultsToJson(computer) == defaultsToJson(m_app.computerDefaults())))
+            m_app.setComputerDefaults(computer);
+    };
+    m_defaults->onApply = [this] { applyDefaultsToPanel(); };
+    m_defaults->onApplyProperty = [this](const QString &key, const QVariant &value) { applyDefaultPropertyToPanel(key, value); };
+    // The defaults tab scrolls sideways when the window is narrow: its content never runs out of the panel.
+    auto *defaultsScroll = scrolled(m_defaults);
+    defaultsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_tabs->addTab(defaultsScroll, tr("Defaults"));
+    m_tabs->setMinimumWidth(360);  // the Defaults rows: label, value, origin and two icons
     m_tabs->setCurrentIndex(1);  // nothing selected at the start: the canvas
 
     m_splitter = new QSplitter;
@@ -568,7 +587,7 @@ QWidget *EditorWindow::buildCanvasPanel()
     connect(m_canvasHeight, &QSpinBox::valueChanged, this, [this](int v) {
         if (!m_loadingPanel) changeProfile([v](Profile &p) { p.height = v; }, tr("Canvas height"), QStringLiteral("canvasHeight"));
     });
-    connect(m_background, &QPushButton::clicked, this, [this] { pickBackgroundColour(); });
+    connect(m_background, &QPushButton::clicked, this, [this] { pickBackgroundColor(); });
     connect(browse, &QPushButton::clicked, this, [this] { pickBackgroundImage(); });
     connect(clear, &QPushButton::clicked, this, [this] {
         changeProfile([](Profile &p) { p.backgroundImage.clear(); }, tr("Remove picture"));
@@ -614,12 +633,12 @@ void EditorWindow::pickBackgroundImage()
     changeProfile([path](Profile &p) { p.backgroundImage = path; }, tr("Picture"));
 }
 
-void EditorWindow::pickBackgroundColour()
+void EditorWindow::pickBackgroundColor()
 {
     const QColor c = QColorDialog::getColor(m_doc.profile().background, this, tr("Background"));
     if (!c.isValid())
         return;
-    changeProfile([c](Profile &p) { p.background = c; }, tr("Background colour"));
+    changeProfile([c](Profile &p) { p.background = c; }, tr("Background color"));
 }
 
 void EditorWindow::onChanged()
@@ -643,6 +662,7 @@ void EditorWindow::onChanged()
         if (!info.key.isEmpty())
             sensorLabel = info.group.isEmpty() ? info.name : QStringLiteral("%1 · %2").arg(info.group, info.name);
     }
+    m_defaults->setDefaults(m_doc.profile().defaults, m_app.computerDefaults());
     m_inspector->setItem(index >= 0 ? &m_doc.profile().items.at(index) : nullptr, idsExcept(index), defaultUnit, sensorLabel);
     // Selecting an item shows its properties; clearing the selection shows the canvas. Between those, the tab is the user's.
     const bool anySelected = !m_selectedIds.isEmpty();
@@ -811,6 +831,49 @@ void EditorWindow::setAllGroupsOpen(bool open)
     }
 }
 
+void EditorWindow::applyDefaultsToPanel()
+{
+    Profile next = m_doc.profile();
+    const int changed = applyDefaultsToItems(next, next.defaults, m_app.computerDefaults());
+    if (changed == 0) {
+        QMessageBox::information(this, tr("Apply to current panel"), tr("Every item already has these defaults."));
+        return;
+    }
+    const auto answer = QMessageBox::question(
+        this, tr("Apply to current panel"),
+        tr("Write the defaults to every item? This overwrites %1 value(s): text shadows, decimal places of sensor items "
+           "and bar colors. Undo takes it back.").arg(changed));
+    if (answer == QMessageBox::Yes)
+        m_doc.apply(next, tr("Apply defaults"));
+}
+
+void EditorWindow::applyDefaultPropertyToPanel(const QString &key, const QVariant &value)
+{
+    // "text.fontSize": the kind is before the dot, the property after it.
+    bool known = false;
+    const ItemKind kind = itemKindFromString(key.section(QLatin1Char('.'), 0, 0), &known);
+    const QString property = key.section(QLatin1Char('.'), 1);
+    if (!known)
+        return;
+    Profile next = m_doc.profile();
+    int changed = 0;
+    for (Item &item : next.items) {
+        if (item.kind != kind || itemPropertyValue(item, property) == value)
+            continue;
+        setItemPropertyValue(item, property, value);
+        ++changed;
+    }
+    if (changed == 0) {
+        QMessageBox::information(this, tr("Apply to all"), tr("Every %1 already has this value.").arg(itemKindToString(kind)));
+        return;
+    }
+    const auto answer = QMessageBox::question(
+        this, tr("Apply to all"),
+        tr("Set %1 on %2 %3 item(s)? Undo takes it back.").arg(property, QString::number(changed), itemKindToString(kind)));
+    if (answer == QMessageBox::Yes)
+        m_doc.apply(next, tr("Apply %1").arg(property));
+}
+
 void EditorWindow::fitAllTextWidths()
 {
     // One undo step. A text item's unit is its override, or the sensor's unit when it has none.
@@ -902,6 +965,7 @@ void EditorWindow::addItem(ItemKind kind, const QString &key)
     Profile next = m_doc.profile();
     const QPointF centre(next.width / 4.0, next.height / 4.0);
     Item item = newItem(kind, key, centre);
+    applyDefaultsToNewItem(item, effectiveDefaults(m_doc.profile().defaults, m_app.computerDefaults()));
     item.id = uniqueItemId(next, itemKindToString(kind));
     next.items.append(item);
     m_doc.apply(next, tr("Add %1").arg(itemKindToString(kind)));

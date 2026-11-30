@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Profile JSON: a round trip keeps everything, and the validator says what is wrong.
+#include "defaults.h"
 #include "profile.h"
 
 #include <QDir>
@@ -30,10 +31,12 @@ class ProfileTests : public QObject
 private slots:
     void everyPropertySurvivesSaveAndLoad();
     void bundleKeepsItsPicture();
+    void defaultsUseProfileThenComputerThenBuiltIn();
+    void applyDefaultsChangesOnlyWhatDiffers();
     void roundTripKeepsItems();
     void validatorFindsProblems();
     void rejectsWrongFormat();
-    void rejectsBadColour();
+    void rejectsBadColor();
     void keysAreOnlyVisibleItems();
 };
 
@@ -129,16 +132,16 @@ void ProfileTests::rejectsWrongFormat()
     QVERIFY(errors.join(QLatin1Char(' ')).contains(QStringLiteral("sensorlane.profile/1")));
 }
 
-void ProfileTests::rejectsBadColour()
+void ProfileTests::rejectsBadColor()
 {
     QTemporaryDir dir;
-    const QString path = dir.path() + QStringLiteral("/colour.json");
+    const QString path = dir.path() + QStringLiteral("/color.json");
     writeText(path, QStringLiteral("{\"format\": \"sensorlane.profile/1\", \"items\": ["
                                    "{\"id\": \"r\", \"kind\": \"rect\", \"x\": 0, \"y\": 0, \"w\": 5, \"h\": 5, \"fill\": \"nope\"}]}"));
     Profile p;
     QStringList errors;
     QVERIFY(!loadProfile(path, p, errors));
-    QVERIFY(errors.join(QLatin1Char(' ')).contains(QStringLiteral("colour")));
+    QVERIFY(errors.join(QLatin1Char(' ')).contains(QStringLiteral("color")));
 }
 
 void ProfileTests::keysAreOnlyVisibleItems()
@@ -228,7 +231,7 @@ void ProfileTests::everyPropertySurvivesSaveAndLoad()
         QCOMPARE_(a.binding.key, b.binding.key, where + " binding key");
         QCOMPARE_(static_cast<int>(a.binding.stat), static_cast<int>(b.binding.stat), where + " stat");
         QCOMPARE_(a.shadowOffset, b.shadowOffset, where + " shadow offset");
-        QCOMPARE_(a.shadowColor, b.shadowColor, where + " shadow colour");
+        QCOMPARE_(a.shadowColor, b.shadowColor, where + " shadow color");
         switch (a.kind) {
         case ItemKind::Text:
             QCOMPARE_(a.text, b.text, where + " text");
@@ -236,7 +239,7 @@ void ProfileTests::everyPropertySurvivesSaveAndLoad()
             QCOMPARE_(a.fontSize, b.fontSize, where + " font size");
             QCOMPARE_(a.bold, b.bold, where + " bold");
             QCOMPARE_(a.align, b.align, where + " align");
-            QCOMPARE_(a.color, b.color, where + " colour");
+            QCOMPARE_(a.color, b.color, where + " color");
             QCOMPARE_(a.decimals, b.decimals, where + " decimals");
             QCOMPARE_(a.unit, b.unit, where + " unit");
             QCOMPARE_(a.showUnit, b.showUnit, where + " show unit");
@@ -336,6 +339,55 @@ void ProfileTests::bundleKeepsItsPicture()
     QVERIFY(loadProfile(dir.path() + QStringLiteral("/plain.slp"), again, errors));
     QCOMPARE(again.name, QStringLiteral("No picture"));
     QVERIFY(again.backgroundImage.isEmpty());
+}
+
+// Each property on its own: the profile's value wins, then the computer's, then the built-in one.
+void ProfileTests::defaultsUseProfileThenComputerThenBuiltIn()
+{
+    Defaults profile;
+    profile.values.insert(defaultKey(ItemKind::Text, "decimals"), 2);       // the profile sets decimals
+    Defaults computer;
+    computer.values.insert(defaultKey(ItemKind::Text, "decimals"), 1);      // the computer too: the profile wins
+    computer.values.insert(defaultKey(ItemKind::Text, "shadowX"), 5.0);    // the computer sets an offset only
+    const Defaults e = effectiveDefaults(profile, computer);
+    QCOMPARE(e.values.value(defaultKey(ItemKind::Text, "decimals")).toInt(), 2);
+    QCOMPARE(e.values.value(defaultKey(ItemKind::Text, "shadowX")).toDouble(), 5.0);
+    QCOMPARE(e.values.value(defaultKey(ItemKind::Text, "shadowY")).toDouble(), builtinDefaults().values.value(defaultKey(ItemKind::Text, "shadowY")).toDouble());
+    QCOMPARE(e.values.value(defaultKey(ItemKind::Text, "shadow")).toBool(), true);  // neither sets it: built in
+
+    // Saved and read back: the profile keeps its own values, and nothing else.
+    Profile p;
+    p.defaults = profile;
+    const QString path = QTemporaryDir().path() + QStringLiteral("/defaults.json");
+    QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(profileToJson(p));
+    f.close();
+    Profile back;
+    QStringList errors;
+    QVERIFY2(loadProfile(path, back, errors), qPrintable(errors.join(QLatin1String("; "))));
+    QCOMPARE(back.defaults.values.value(defaultKey(ItemKind::Text, "decimals")).toInt(), 2);
+    QVERIFY(!back.defaults.values.contains(defaultKey(ItemKind::Text, "shadowX")));
+    QVERIFY(Defaults().isEmpty());
+}
+
+// Apply to current panel writes only what a profile or this computer sets; the second time there is nothing left.
+void ProfileTests::applyDefaultsChangesOnlyWhatDiffers()
+{
+    Profile p;
+    Item text;
+    text.id = QStringLiteral("t");
+    text.kind = ItemKind::Text;
+    text.binding.key = QStringLiteral("cpu/total");
+    p.items.append(text);
+    QCOMPARE(applyDefaultsToItems(p, Defaults(), Defaults()), 0);   // nothing set: nothing touched
+
+    Defaults profile;
+    profile.values.insert(defaultKey(ItemKind::Text, "shadowX"), 4.0);
+    QCOMPARE(applyDefaultsToItems(p, profile, Defaults()), 1);
+    QCOMPARE(p.items.first().shadowOffset.x(), 4.0);
+    QCOMPARE(applyDefaultsToItems(p, profile, Defaults()), 0);
 }
 
 #include "tst_profile.moc"

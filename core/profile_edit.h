@@ -18,7 +18,7 @@ QString uniqueItemId(const Profile &profile, const QString &base);
 // `font` is the family; the size and weight come from the item.
 double fitTextWidth(const Item &item, const QString &unit);
 
-// A new item of a kind, placed at a point, with a sensible default size and colours.
+// A new item of a kind, placed at a point, with a sensible default size and colors.
 // `key` is the sensor it reads (may be empty for text and rect).
 Item newItem(ItemKind kind, const QString &key, const QPointF &at);
 
