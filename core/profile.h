@@ -90,6 +90,16 @@ struct Defaults
     bool isEmpty() const { return values.isEmpty(); }
 };
 
+// The editor's grid: a guide for moving items, saved with the profile. It never moves an item by itself.
+// Lines fall at offset + k * step. A step of 1 means no grid.
+struct Grid
+{
+    int step = 1;
+    int offsetX = 0;
+    int offsetY = 0;
+    bool isDefault() const { return step == 1 && offsetX == 0 && offsetY == 0; }
+};
+
 struct Profile
 {
     QString name = QStringLiteral("Untitled");
@@ -102,6 +112,7 @@ struct Profile
     QString backgroundFit = QStringLiteral("cover");
     QList<Item> items;
     Defaults defaults;  // this profile's own defaults (see defaults.h); the computer's fill in the rest
+    Grid grid;          // the editor's guide grid (see Grid)
 
     // Every key the visible items read.
     QSet<QString> keys() const;

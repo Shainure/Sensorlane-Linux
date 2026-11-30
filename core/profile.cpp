@@ -173,6 +173,11 @@ bool loadProfile(const QString &path, Profile &profile, QStringList &errors)
         p.backgroundImage = QDir(baseDir).absoluteFilePath(p.backgroundImage);
     p.backgroundFit = root.value(QLatin1String("backgroundFit")).toString(p.backgroundFit);
     p.defaults = defaultsFromJson(root.value(QLatin1String("defaults")).toObject());
+    // Read back as integers, and a step is kept within a sensible range.
+    const QJsonObject grid = root.value(QLatin1String("grid")).toObject();
+    p.grid.step = qBound(1, grid.value(QLatin1String("step")).toInt(1), 1000);
+    p.grid.offsetX = grid.value(QLatin1String("offsetX")).toInt(0);
+    p.grid.offsetY = grid.value(QLatin1String("offsetY")).toInt(0);
     if (p.backgroundFit != QLatin1String("cover") && p.backgroundFit != QLatin1String("contain")
         && p.backgroundFit != QLatin1String("stretch"))
         errors << QStringLiteral("backgroundFit must be cover, contain or stretch");
@@ -258,6 +263,13 @@ QByteArray profileToJson(const Profile &profile)
     root.insert(QStringLiteral("background"), colorText(profile.background));
     if (!profile.defaults.isEmpty())
         root.insert(QStringLiteral("defaults"), defaultsToJson(profile.defaults));
+    if (!profile.grid.isDefault()) {
+        QJsonObject grid;
+        grid.insert(QStringLiteral("step"), profile.grid.step);
+        grid.insert(QStringLiteral("offsetX"), profile.grid.offsetX);
+        grid.insert(QStringLiteral("offsetY"), profile.grid.offsetY);
+        root.insert(QStringLiteral("grid"), grid);
+    }
     if (!profile.backgroundImage.isEmpty()) {
         root.insert(QStringLiteral("backgroundImage"), profile.backgroundImage);
         root.insert(QStringLiteral("backgroundFit"), profile.backgroundFit);

@@ -18,6 +18,9 @@
 class QTreeWidget;
 class QTreeWidgetItem;
 class QTabWidget;
+class QComboBox;
+class QToolButton;
+class QSpinBox;
 class QLineEdit;
 class QPushButton;
 // Where a drag was dropped in the layer list, relative to the row under the pointer.
@@ -71,7 +74,7 @@ private:
     void duplicateSelected();
     void deleteSelected();
     void moveSelected(int delta);
-    void nudgeSelected(int dx, int dy);
+    void nudgeSelected(int dirX, int dirY, int count);   // arrows and the pad: every selected item, on the grid
     void pickSensor();
     void pickEntity();
     void pickSensorForNewItem(ItemKind kind);
@@ -114,6 +117,18 @@ private:
     bool m_loadingPanel = false;
     QSplitter *m_splitter = nullptr;
     QTabWidget *m_tabs = nullptr;      // Item, Canvas and Defaults
+    // The grid bar above the canvas (see Grid): step, show grid, offset, and the arrow pad.
+    QComboBox *m_stepBox = nullptr;
+    QSpinBox *m_canvasMargin = nullptr;
+    QAction *m_showGridAction = nullptr;
+    QSpinBox *m_gridOffsetX = nullptr;
+    QSpinBox *m_gridOffsetY = nullptr;
+    bool m_showGrid = false;           // an editor setting, not part of the profile
+    void setGridStep(int step);
+    void setGridOffset(int x, int y);
+    void alignGridToSelection();
+    void toggleShowGrid(bool on);
+    void refreshGridBar();
     class DefaultsPanel *m_defaults = nullptr;
     bool m_hadSelection = false;       // the tab follows the selection when it starts or stops
     bool m_closing = false;  // set while the window is being destroyed: its edits are no longer applied

@@ -27,6 +27,10 @@ public:
     void setProfile(const Profile &profile);   // the geometry shown and edited
     void setFrame(const QImage &frame);        // the live picture under the outlines
     void setSelected(int index);
+    // The empty space around the preview, in pixels, so its edges do not touch the surrounding panels.
+    void setMargin(int pixels);
+    // The guide grid: snapping while dragging, and lines when shown (editor only, never in the panel).
+    void setGrid(const Grid &grid, bool show);
     int selected() const { return m_selected; }
 
 signals:
@@ -34,7 +38,7 @@ signals:
     void editBegun();
     void rectPreview(int index, QRectF rect);  // during a drag: the item's new rectangle
     void editEnded(const QString &label);      // the drag is over: one undo step
-    void nudged(int dx, int dy);               // an arrow key, with Shift for ten steps
+    void nudged(int dirX, int dirY, int count); // an arrow key: a direction per axis, and 1 (or 10 with Shift) lines/pixels
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -53,10 +57,13 @@ private:
     double handleTolerance() const { return 6.0 / m_scale; }
 
     Profile m_profile;
+    Grid m_grid;
+    bool m_showGrid = false;
     QImage m_frame;
     QPixmap m_frameScaled;  // the frame at the size it is shown: scaled once, not on every paint
     int m_selected = -1;
     double m_scale = 1.0;
+    int m_margin = 20;
     QPointF m_offset;     // widget position of the canvas's top-left corner
 
     bool m_dragging = false;

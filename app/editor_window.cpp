@@ -30,6 +30,13 @@
 #include "profile_edit.h"
 
 #include <QHBoxLayout>
+#include <QComboBox>
+#include <QIntValidator>
+#include <QSpinBox>
+#include <QSignalBlocker>
+#include <QToolBar>
+#include <QToolButton>
+#include <QSpinBox>
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QTreeWidget>
@@ -232,7 +239,85 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
 
     m_splitter = new QSplitter;
     m_splitter->addWidget(left);
-    m_splitter->addWidget(m_canvas);
+    // The canvas, with the grid bar above it: step, show grid, offset, and the arrow pad.
+    auto *gridBar = new QToolBar(tr("Grid"));
+    gridBar->setMovable(false);
+    m_stepBox = new QComboBox;
+    m_stepBox->setEditable(true);
+    for (int preset : {1, 5, 10, 20})
+        m_stepBox->addItem(QString::number(preset));
+    m_stepBox->setValidator(new QIntValidator(1, 1000, m_stepBox));
+    m_stepBox->setInsertPolicy(QComboBox::NoInsert);
+    m_stepBox->setMinimumWidth(64);
+    m_stepBox->setToolTip(tr("Step and grid size in pixels: pick one, or type any whole number from 1 to 1000. 1 means no grid."));
+    auto *stepNext = new QToolButton;
+    stepNext->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh"), QIcon::fromTheme(QStringLiteral("go-next"))));
+    stepNext->setText(QString::fromUtf8("\u21BB"));  // a symbol when no icon theme provides one
+    stepNext->setToolTip(tr("Next step: 1, 5, 10, 20, then 1 again"));
+    connect(stepNext, &QToolButton::clicked, this, [this] {
+        static const int presets[] = {1, 5, 10, 20};
+        const int current = m_doc.profile().grid.step;
+        int next = presets[0];
+        for (int preset : presets)
+            if (preset > current) {
+                next = preset;
+                break;
+            }
+        setGridStep(next);
+    });
+    auto applyStep = [this] {
+        bool ok = false;
+        const int step = m_stepBox->currentText().toInt(&ok);
+        if (ok && step >= 1 && step <= 1000 && step != m_doc.profile().grid.step)
+            setGridStep(step);
+    };
+    connect(m_stepBox, &QComboBox::activated, this, applyStep);
+    connect(m_stepBox->lineEdit(), &QLineEdit::editingFinished, this, applyStep);
+    gridBar->addWidget(new QLabel(tr("Step")));
+    gridBar->addWidget(m_stepBox);
+    gridBar->addWidget(stepNext);
+    gridBar->addSeparator();
+    m_showGridAction = gridBar->addAction(tr("Show grid"));
+    m_showGridAction->setCheckable(true);
+    m_showGridAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+G")));
+    m_showGridAction->setToolTip(tr("Show the grid over the canvas (not in the panel)."));
+    connect(m_showGridAction, &QAction::toggled, this, [this](bool on) { toggleShowGrid(on); });
+    gridBar->addSeparator();
+    gridBar->addWidget(new QLabel(tr("Offset")));
+    m_gridOffsetX = new QSpinBox;
+    m_gridOffsetX->setRange(-16384, 16384);
+    m_gridOffsetX->setSuffix(tr(" px"));
+    m_gridOffsetX->setToolTip(tr("Where the grid lines start, horizontally. Moving the offset moves nothing."));
+    m_gridOffsetY = new QSpinBox;
+    m_gridOffsetY->setRange(-16384, 16384);
+    m_gridOffsetY->setSuffix(tr(" px"));
+    m_gridOffsetY->setToolTip(tr("Where the grid lines start, vertically. Moving the offset moves nothing."));
+    connect(m_gridOffsetX, &QSpinBox::valueChanged, this, [this] { setGridOffset(m_gridOffsetX->value(), m_gridOffsetY->value()); });
+    connect(m_gridOffsetY, &QSpinBox::valueChanged, this, [this] { setGridOffset(m_gridOffsetX->value(), m_gridOffsetY->value()); });
+    gridBar->addWidget(m_gridOffsetX);
+    gridBar->addWidget(m_gridOffsetY);
+    auto *align = gridBar->addAction(tr("Align to selection"));
+    align->setToolTip(tr("Puts the grid lines through the selected item's top-left corner. The item does not move."));
+    connect(align, &QAction::triggered, this, [this] { alignGridToSelection(); });
+    gridBar->addSeparator();
+    struct Arrow { const char *symbol; int dx, dy; const char *tip; };
+    const Arrow arrows[] = {{"\u2190", -1, 0, "Move left (Shift: ten steps)"}, {"\u2191", 0, -1, "Move up (Shift: ten steps)"},
+                            {"\u2193", 0, 1, "Move down (Shift: ten steps)"}, {"\u2192", 1, 0, "Move right (Shift: ten steps)"}};
+    for (const Arrow &a : arrows) {
+        auto *button = new QToolButton;
+        button->setText(QString::fromUtf8(a.symbol));
+        button->setToolTip(tr(a.tip));
+        button->setAutoRepeat(true);
+        connect(button, &QToolButton::clicked, this, [this, a] { nudgeSelected(a.dx, a.dy, 1); });
+        gridBar->addWidget(button);
+    }
+    auto *canvasHolder = new QWidget;
+    auto *canvasColumn = new QVBoxLayout(canvasHolder);
+    canvasColumn->setContentsMargins(0, 0, 0, 0);
+    canvasColumn->setSpacing(0);
+    canvasColumn->addWidget(gridBar);
+    canvasColumn->addWidget(m_canvas, 1);
+    m_splitter->addWidget(canvasHolder);
     m_splitter->addWidget(m_tabs);
     m_splitter->setStretchFactor(1, 1);
     m_splitter->setSizes({180, 800, 300});
@@ -255,6 +340,8 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
             size = QSize(settings.value(QStringLiteral("width")).toInt(), settings.value(QStringLiteral("height")).toInt());
         size = size.boundedTo(QSize(screen.width() * 9 / 10, screen.height() * 9 / 10));
         resize(std::max(size.width(), 800), std::max(size.height(), 560));
+        m_showGrid = settings.value(QStringLiteral("showGrid"), false).toBool();
+        m_canvas->setMargin(settings.value(QStringLiteral("canvasMargin"), 20).toInt());
         if (settings.contains(QStringLiteral("splitter")))
             m_splitter->restoreState(settings.value(QStringLiteral("splitter")).toByteArray());
     }
@@ -339,7 +426,7 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
         m_editing = false;
         m_doc.endEdit(label);
     });
-    connect(m_canvas, &EditorCanvas::nudged, this, [this](int dx, int dy) { nudgeSelected(dx, dy); });
+    connect(m_canvas, &EditorCanvas::nudged, this, [this](int dirX, int dirY, int count) { nudgeSelected(dirX, dirY, count); });
 
     connect(m_inspector, &Inspector::edit, this, [this](Inspector::Change change, const QString &label, const QString &mergeKey) {
         applyToSelected(change, label, mergeKey);
@@ -390,6 +477,8 @@ void EditorWindow::buildMenus()
     edit->addAction(tr("Bring forward"), QKeySequence(QStringLiteral("Ctrl+]")), this, [this] { moveSelected(+1); });
     edit->addAction(tr("Send backward"), QKeySequence(QStringLiteral("Ctrl+[")), this, [this] { moveSelected(-1); });
 
+    auto *view = menuBar()->addMenu(tr("&View"));
+    view->addAction(m_showGridAction);
     auto *insert = menuBar()->addMenu(tr("&Insert"));
     insert->addAction(tr("Text"), this, [this] { addItem(ItemKind::Text, QString()); });
     insert->addAction(tr("Rectangle"), this, [this] { addItem(ItemKind::Rect, QString()); });
@@ -491,6 +580,7 @@ void EditorWindow::saveLayoutSoon()
 void EditorWindow::saveLayout()
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
+    settings.setValue(QStringLiteral("showGrid"), m_showGrid);
     settings.setValue(QStringLiteral("width"), width());
     settings.setValue(QStringLiteral("height"), height());
     settings.setValue(QStringLiteral("splitter"), m_splitter->saveState());
@@ -548,6 +638,7 @@ QWidget *EditorWindow::buildCanvasPanel()
     m_canvasHeight->setSuffix(tr(" px"));
     m_background = new QPushButton;
     m_background->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_background->setMinimumHeight(28);
     m_backgroundImage = new QLineEdit;
     m_backgroundImage->setPlaceholderText(tr("no picture"));
     m_backgroundImage->setReadOnly(true);
@@ -571,6 +662,21 @@ QWidget *EditorWindow::buildCanvasPanel()
 
     layout->addWidget(editorField(tr("Name"), m_profileName, box));
     layout->addWidget(editorRow({editorField(tr("Width"), m_canvasWidth, box), editorField(tr("Height"), m_canvasHeight, box)}, box));
+    m_canvasMargin = new QSpinBox;
+    m_canvasMargin->setRange(0, 200);
+    m_canvasMargin->setSuffix(tr(" px"));
+    m_canvasMargin->setToolTip(tr("Empty space around the preview, so its edges stand clear of the panels around it. Editor setting only."));
+    // The saved value is shown when the box is made (before its change handler is connected, so nothing is written back).
+    {
+        QSettings saved(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
+        m_canvasMargin->setValue(saved.value(QStringLiteral("canvasMargin"), 20).toInt());
+    }
+    layout->addWidget(editorField(tr("Margin around the preview"), m_canvasMargin, box));
+    connect(m_canvasMargin, &QSpinBox::valueChanged, this, [this](int v) {
+        m_canvas->setMargin(v);
+        QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
+        settings.setValue(QStringLiteral("canvasMargin"), v);
+    });
     layout->addWidget(editorField(tr("Background"), m_background, box));
     layout->addWidget(editorField(tr("Picture"), pictureRow, box));
     layout->addWidget(editorField(tr("Fit"), m_backgroundFit, box));
@@ -608,8 +714,7 @@ void EditorWindow::refreshCanvasPanel()
         m_profileName->setText(p.name);
     m_canvasWidth->setValue(p.width);
     m_canvasHeight->setValue(p.height);
-    m_background->setText(p.background.name(QColor::HexRgb));
-    m_background->setStyleSheet(QStringLiteral("text-align: left; padding-left: 8px; background: %1;").arg(p.background.name(QColor::HexRgb)));
+    styleColorButton(m_background, p.background);  // the same look as the other color buttons
     const QString shown = pictureLabel(p.backgroundImage);
     if (m_backgroundImage->text() != shown)
         m_backgroundImage->setText(shown);
@@ -646,6 +751,7 @@ void EditorWindow::onChanged()
     refreshCanvasPanel();
     m_canvas->setProfile(m_doc.profile());
     renderDraft();
+    refreshGridBar();
     // The selection follows the id, so it survives undo, redo and reordering.
     const int index = selectedIndex();
     if (index < 0)
@@ -1035,9 +1141,69 @@ void EditorWindow::pickEntity()
     }, tr("Entity"));
 }
 
-void EditorWindow::nudgeSelected(int dx, int dy)
+void EditorWindow::nudgeSelected(int dirX, int dirY, int count)
 {
-    applyToSelected([dx, dy](Item &i) { i.rect.translate(dx, dy); }, tr("Nudge"), QStringLiteral("nudge"));
+    // Every selected item moves together, as one undo step. The grid decides where a press lands.
+    if (m_selectedIds.isEmpty())
+        return;
+    Profile next = m_doc.profile();
+    for (Item &item : next.items)
+        if (m_selectedIds.contains(item.id))
+            item.rect = gridStepped(item.rect, dirX, dirY, count, next.grid);
+    m_doc.apply(next, tr("Move"), QStringLiteral("nudge"));
+}
+
+void EditorWindow::setGridStep(int step)
+{
+    // The step changes the guide only: no item moves.
+    Profile next = m_doc.profile();
+    next.grid.step = step;
+    m_doc.apply(next, tr("Grid step"), QStringLiteral("gridStep"));
+}
+
+void EditorWindow::setGridOffset(int x, int y)
+{
+    Profile next = m_doc.profile();
+    next.grid.offsetX = x;
+    next.grid.offsetY = y;
+    m_doc.apply(next, tr("Grid offset"), QStringLiteral("gridOffset"));
+}
+
+void EditorWindow::alignGridToSelection()
+{
+    // The grid lines go through the selected item's top-left corner. Only the grid changes.
+    const int index = selectedIndex();
+    if (index < 0)
+        return;
+    const Profile &p = m_doc.profile();
+    const int step = std::max(1, p.grid.step);
+    const QRectF rect = p.items.at(index).rect;
+    auto mod = [step](double v) { return static_cast<int>(((std::lround(v) % step) + step) % step); };
+    setGridOffset(mod(rect.left()), mod(rect.top()));
+}
+
+void EditorWindow::toggleShowGrid(bool on)
+{
+    m_showGrid = on;
+    m_canvas->setGrid(m_doc.profile().grid, m_showGrid);
+    saveLayoutSoon();
+}
+
+void EditorWindow::refreshGridBar()
+{
+    const Grid &grid = m_doc.profile().grid;
+    {
+        QSignalBlocker blocked(m_stepBox);
+        m_stepBox->setCurrentText(QString::number(grid.step));
+    }
+    {
+        QSignalBlocker x(m_gridOffsetX), y(m_gridOffsetY), show(m_showGridAction);
+        m_gridOffsetX->setValue(grid.offsetX);
+        m_gridOffsetY->setValue(grid.offsetY);
+        m_showGridAction->setChecked(m_showGrid);
+    }
+    m_canvas->setGrid(grid, m_showGrid);
+    m_inspector->setStep(grid.step);
 }
 
 void EditorWindow::pickSensor()

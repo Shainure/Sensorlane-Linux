@@ -84,6 +84,10 @@ Pause stops sensor polling and the Home Assistant connection. Resume starts them
 - The canvas panel sets the name, the width and height, the background colour, and a background picture. The picture fits the canvas as cover (fills and crops), contain (whole picture), or stretch (fills and distorts).
 - The editor remembers its window size and the widths of its panels (`~/.config/sensorlane/editor.ini`).
 
+### Grid and steps
+
+The bar above the canvas has a step button (1, 5, 10, 20 px; it cycles), **Show grid** (Ctrl+G, also in the View menu), the grid **offset**, and an arrow pad. With a step above 1, dragging snaps items to the grid (hold Ctrl to drag freely), and the arrows move each selected item to the next grid line; Shift moves ten lines. A step of 1 means no grid. **Align to selection** puts the grid lines through the selected item's corner. The grid is a guide only: changing it moves no item. The grid is saved in the profile; Show grid is an editor setting and never reaches the panel.
+
 ## Profiles
 
 A profile is saved as a **bundle** (`.slp`): a zip with `profile.json` at the root and the pictures in `assets/`. The file is self-contained, so it can be moved or shared as one piece. Save As writes a bundle by default. A plain `.json` profile still loads, and its pictures are read from beside it; Save As can write one if you type the `.json` extension.

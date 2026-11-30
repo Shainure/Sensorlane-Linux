@@ -147,3 +147,91 @@ double fitTextWidth(const Item &item, const QString &unit)
     font.setBold(item.bold);
     return std::ceil(QFontMetricsF(font).horizontalAdvance(sample)) + 4;
 }
+
+namespace {
+
+// The grid lines around a value: the one at or below it, and the one at or above it.
+double lineBelow(double v, int offset, int step)
+{
+    return offset + std::floor((v - offset) / step) * step;
+}
+
+double lineAbove(double v, int offset, int step)
+{
+    return offset + std::ceil((v - offset) / step) * step;
+}
+
+// The grid line nearest to a value (the lower one when it is exactly halfway).
+double nearestLine(double v, int offset, int step)
+{
+    const double below = lineBelow(v, offset, step);
+    const double above = below + step;
+    return (v - below) <= (above - v) ? below : above;
+}
+
+}  // namespace
+
+QRectF snapRect(const QRectF &rect, Handle handle, const Grid &grid, double minSize)
+{
+    if (grid.step <= 1)
+        return rect;
+    const int s = grid.step;
+    auto snapX = [&grid, s](double v) { return nearestLine(v, grid.offsetX, s); };
+    auto snapY = [&grid, s](double v) { return nearestLine(v, grid.offsetY, s); };
+    double left = rect.left(), right = rect.right(), top = rect.top(), bottom = rect.bottom();
+    switch (handle) {
+    case Handle::Move: {
+        // The size is kept: only the top-left corner is placed on the grid.
+        const double w = rect.width(), h = rect.height();
+        left = snapX(left);
+        top = snapY(top);
+        right = left + w;
+        bottom = top + h;
+        break;
+    }
+    case Handle::Left:
+    case Handle::TopLeft:
+    case Handle::BottomLeft:
+        left = std::min(snapX(left), right - minSize);
+        break;
+    case Handle::Right:
+    case Handle::TopRight:
+    case Handle::BottomRight:
+        right = std::max(snapX(right), left + minSize);
+        break;
+    default:
+        break;
+    }
+    switch (handle) {
+    case Handle::Top:
+    case Handle::TopLeft:
+    case Handle::TopRight:
+        top = std::min(snapY(top), bottom - minSize);
+        break;
+    case Handle::Bottom:
+    case Handle::BottomLeft:
+    case Handle::BottomRight:
+        bottom = std::max(snapY(bottom), top + minSize);
+        break;
+    default:
+        break;
+    }
+    return QRectF(QPointF(left, top), QPointF(right, bottom));
+}
+
+QRectF gridStepped(const QRectF &rect, int dirX, int dirY, int count, const Grid &grid)
+{
+    if (grid.step <= 1)
+        return rect.translated(dirX * count, dirY * count);
+    const int s = grid.step;
+    auto move = [s, count](double v, int dir, int offset) {
+        if (dir == 0)
+            return v;
+        const double floorLine = lineBelow(v, offset, s);
+        if (dir > 0)
+            return floorLine + count * s;                 // the next line up, or count lines from the one below
+        const double ceilLine = lineAbove(v, offset, s);  // the line at or above; from there count lines back
+        return ceilLine - count * s;
+    };
+    return QRectF(QPointF(move(rect.left(), dirX, grid.offsetX), move(rect.top(), dirY, grid.offsetY)), rect.size());
+}

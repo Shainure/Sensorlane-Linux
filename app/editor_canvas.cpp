@@ -94,6 +94,20 @@ void EditorCanvas::rescaleFrame()
     m_frameScaled = QPixmap::fromImage(m_frame.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
 }
 
+void EditorCanvas::setMargin(int pixels)
+{
+    m_margin = std::max(0, pixels);
+    updateLayout();
+    update();
+}
+
+void EditorCanvas::setGrid(const Grid &grid, bool show)
+{
+    m_grid = grid;
+    m_showGrid = show;
+    update();
+}
+
 void EditorCanvas::setSelected(int index)
 {
     m_selected = index;
@@ -104,11 +118,14 @@ void EditorCanvas::updateLayout()
 {
     const double cw = std::max(1, m_profile.width);
     const double ch = std::max(1, m_profile.height);
-    m_scale = std::min(width() / cw, height() / ch);
+    // The preview fits inside the widget less the margin on every side, and is centred there.
+    const double availW = std::max(1.0, width() - 2.0 * m_margin);
+    const double availH = std::max(1.0, height() - 2.0 * m_margin);
+    m_scale = std::min(availW / cw, availH / ch);
     if (m_scale <= 0)
         m_scale = 1;
     const QSizeF shown(cw * m_scale, ch * m_scale);
-    m_offset = QPointF((width() - shown.width()) / 2, (height() - shown.height()) / 2);
+    m_offset = QPointF(m_margin + (availW - shown.width()) / 2, m_margin + (availH - shown.height()) / 2);
     rescaleFrame();
 }
 
@@ -148,6 +165,21 @@ void EditorCanvas::paintEvent(QPaintEvent *)
     if (traceOn) {
         lastPaintEnd = traceClock.nsecsElapsed();
         fprintf(stderr, "trace: paint took %.2f ms\n", (lastPaintEnd - started) / 1e6);
+    }
+    if (m_showGrid && m_grid.step > 1 && m_scale * m_grid.step >= 4) {
+        // Faint lines at offset + k * step, under the selection. Only where the cells are not too small to see.
+        p.setPen(QPen(QColor(255, 255, 255, 40), 1));
+        const double cell = m_grid.step;
+        const double startX = m_grid.offsetX + std::floor((0 - m_grid.offsetX) / cell) * cell;
+        for (double x = startX; x <= m_profile.width; x += cell) {
+            const double px = toWidget(QRectF(x, 0, 0, 0)).left();
+            if (x >= 0) p.drawLine(QPointF(px, canvas.top()), QPointF(px, canvas.bottom()));
+        }
+        const double startY = m_grid.offsetY + std::floor((0 - m_grid.offsetY) / cell) * cell;
+        for (double y = startY; y <= m_profile.height; y += cell) {
+            const double py = toWidget(QRectF(0, y, 0, 0)).top();
+            if (y >= 0) p.drawLine(QPointF(canvas.left(), py), QPointF(canvas.right(), py));
+        }
     }
     if (m_selected < 0 || m_selected >= m_profile.items.size())
         return;
@@ -206,6 +238,9 @@ void EditorCanvas::mouseMoveEvent(QMouseEvent *event)
     }
     const QPointF delta = p - m_startPoint;
     QRectF next = resizedRect(m_startRect, m_handle, delta, 2);
+    // On the guide grid, unless Ctrl is held: the grid only helps placement, it never moves anything by itself.
+    if (!(event->modifiers() & Qt::ControlModifier))
+        next = snapRect(next, m_handle, m_grid, 2);
     // Whole canvas pixels.
     next = QRectF(QPointF(std::round(next.left()), std::round(next.top())),
                   QPointF(std::round(next.right()), std::round(next.bottom())));
@@ -232,12 +267,12 @@ void EditorCanvas::mouseReleaseEvent(QMouseEvent *event)
 
 void EditorCanvas::keyPressEvent(QKeyEvent *event)
 {
-    const int step = event->modifiers() & Qt::ShiftModifier ? 10 : 1;
+    const int count = event->modifiers() & Qt::ShiftModifier ? 10 : 1;
     switch (event->key()) {
-    case Qt::Key_Left:  emit nudged(-step, 0); return;
-    case Qt::Key_Right: emit nudged(step, 0); return;
-    case Qt::Key_Up:    emit nudged(0, -step); return;
-    case Qt::Key_Down:  emit nudged(0, step); return;
+    case Qt::Key_Left:  emit nudged(-1, 0, count); return;
+    case Qt::Key_Right: emit nudged(1, 0, count); return;
+    case Qt::Key_Up:    emit nudged(0, -1, count); return;
+    case Qt::Key_Down:  emit nudged(0, 1, count); return;
     default: QWidget::keyPressEvent(event);
     }
 }

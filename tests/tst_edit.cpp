@@ -2,6 +2,7 @@
 // The editor's rules: hit-testing, handles and resizing, and new item ids.
 #include "profile_edit.h"
 #include "layers.h"
+#include "profile.h"
 
 #include <initializer_list>
 #include <utility>
@@ -16,6 +17,8 @@ private slots:
     void topmostItemIsHit();
     void fitTextWidthFollowsTheText();
     void layerMovesKeepGroupsTogether();
+    void gridSnapsMovesAndResizes();
+    void gridArrowKeysAlignThenStep();
     void hiddenItemsAreNotHit();
     void handlesAndMove();
     void resizeKeepsTheOppositeEdge();
@@ -171,6 +174,47 @@ void EditTests::layerMovesKeepGroupsTogether()
     QVERIFY(moveLayer(u, QStringLiteral("d"), false, QString(), false, DropPos::End));
     QCOMPARE(order(u).last(), QStringLiteral("d"));
     QCOMPARE(u.items.first().group, QString());
+}
+
+void EditTests::gridSnapsMovesAndResizes()
+{
+    Grid g;
+    g.step = 10;
+    // A move places the top-left on the nearest line and keeps the size.
+    QRectF moved = snapRect(QRectF(23, 38, 40, 20), Handle::Move, g, 2);
+    QCOMPARE(moved, QRectF(20, 40, 40, 20));
+    // An edge resize snaps only the dragged edge; the opposite edge stays where it is.
+    QRectF right = snapRect(QRectF(20, 40, 33, 20), Handle::Right, g, 2);
+    QCOMPARE(right.left(), 20.0);
+    QCOMPARE(right.right(), 50.0);  // the edge was at 53: nearest line is 50
+    QCOMPARE(right.top(), 40.0);
+    // The minimum size holds even when the snapped edge would cross the other one.
+    QRectF tiny = snapRect(QRectF(20, 40, 30, 20), Handle::Left, g, 12);
+    QVERIFY(tiny.width() >= 12);
+    // Step 1 is no grid at all.
+    Grid none;
+    QCOMPARE(snapRect(QRectF(23.0, 38.0, 40, 20), Handle::Move, none, 2), QRectF(23, 38, 40, 20));
+}
+
+void EditTests::gridArrowKeysAlignThenStep()
+{
+    Grid g;
+    g.step = 10;
+    g.offsetX = 3;
+    g.offsetY = 4;
+    // Off the grid, the first press in a direction goes to the next line in that direction.
+    QCOMPARE(gridStepped(QRectF(20, 30, 40, 20), 1, 0, 1, g).left(), 23.0);     // lines at 3, 13, 23 ...
+    QCOMPARE(gridStepped(QRectF(20, 30, 40, 20), -1, 0, 1, g).left(), 13.0);    // back to the line below
+    // On the grid, a press moves one line; Shift (ten lines) moves ten.
+    QCOMPARE(gridStepped(QRectF(23, 34, 40, 20), 1, 0, 1, g).left(), 33.0);
+    QCOMPARE(gridStepped(QRectF(23, 34, 40, 20), 1, 0, 10, g).left(), 123.0);
+    // Vertical uses its own offset, and the size never changes.
+    QRectF down = gridStepped(QRectF(23, 34, 40, 20), 0, 1, 1, g);
+    QCOMPARE(down.top(), 44.0);
+    QCOMPARE(down.size(), QSizeF(40, 20));
+    // Step 1: plain pixels.
+    Grid none;
+    QCOMPARE(gridStepped(QRectF(5, 5, 10, 10), -1, 0, 10, none).left(), -5.0);
 }
 
 #include "tst_edit.moc"

@@ -32,6 +32,10 @@ QLabel *editorGroupTitle(const QString &text, QWidget *parent = nullptr);
 // Sets the space above a field, row or heading: the panels use it to space their parts.
 void setTopGap(QWidget *w, int gap);
 
+// Shows a color on a button: the color as the background, its code as the label, in black or white,
+// whichever reads on the color. Used by every color button, so they all look and behave alike.
+void styleColorButton(QPushButton *button, const QColor &color);
+
 class Inspector : public QWidget
 {
     Q_OBJECT
@@ -48,6 +52,8 @@ public:
                  const QString &sensorLabel = QString());
     // Shown instead of the properties when no single item is selected (several selected, or none).
     void setPlaceholder(const QString &text);
+    // The single step of the position fields follows the grid's step (typed values are not snapped).
+    void setStep(int step);
 
 signals:
     void edit(Inspector::Change change, const QString &label, const QString &mergeKey);

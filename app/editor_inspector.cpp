@@ -580,7 +580,17 @@ QPushButton *Inspector::colorButton(const QString &tooltip)
     auto *b = new QPushButton;
     b->setToolTip(tooltip);
     b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    b->setMinimumHeight(28);  // tall enough to read and to click
     return b;
+}
+
+void styleColorButton(QPushButton *button, const QColor &c)
+{
+    button->setMinimumHeight(28);
+    button->setText(c.isValid() ? c.name(c.alpha() == 255 ? QColor::HexRgb : QColor::HexArgb) : QObject::tr("none"));
+    button->setStyleSheet(c.isValid() ? QStringLiteral("QPushButton { text-align: left; padding-left: 8px; background: %1; color: %2; }")
+                                            .arg(c.name(QColor::HexRgb), c.lightness() > 127 ? QStringLiteral("#000000") : QStringLiteral("#ffffff"))
+                                      : QString());
 }
 
 void Inspector::setColor(QPushButton *button, const QColor &c)
@@ -588,9 +598,7 @@ void Inspector::setColor(QPushButton *button, const QColor &c)
     if (button->property("color").value<QColor>() == c)
         return;  // unchanged: restyling a button is slow, so skip it
     button->setProperty("color", c);
-    button->setText(c.isValid() ? c.name(c.alpha() == 255 ? QColor::HexRgb : QColor::HexArgb) : tr("none"));
-    button->setStyleSheet(c.isValid() ? QStringLiteral("text-align: left; padding-left: 8px; background: %1;").arg(c.name(QColor::HexRgb))
-                                      : QString());
+    styleColorButton(button, c);
 }
 
 void Inspector::pickColor(QPushButton *button, const QString &label, std::function<void(Item &, const QColor &)> apply, bool withAlpha)
@@ -626,6 +634,12 @@ void Inspector::showPartsFor(ItemKind kind, bool hasItem)
         p.widget->setVisible(hasItem && (p.mask & bit(kind)));
 }
 
+
+void Inspector::setStep(int step)
+{
+    for (QDoubleSpinBox *box : {m_x, m_y, m_w, m_h})
+        box->setSingleStep(step);
+}
 
 void Inspector::setPlaceholder(const QString &text)
 {

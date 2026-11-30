@@ -303,6 +303,7 @@ void DefaultsPanel::showColor(QPushButton *button, const QColor &color)
     // The code is written in black or white, whichever reads on the color.
     const bool light = color.lightness() > 127;
     button->setText(color.alpha() == 255 ? color.name(QColor::HexRgb) : color.name(QColor::HexArgb));
+    button->setMinimumHeight(28);
     button->setStyleSheet(QStringLiteral("QPushButton { background-color: %1; color: %2; }")
                               .arg(color.name(QColor::HexRgb), light ? QStringLiteral("#000000") : QStringLiteral("#ffffff")));
 }

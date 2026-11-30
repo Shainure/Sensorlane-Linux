@@ -27,6 +27,16 @@ enum class Handle { None, Move, Left, Right, Top, Bottom, TopLeft, TopRight, Bot
 // The handle under a point on a rectangle's edge or corner (or Move inside it), else None.
 Handle handleAt(const QRectF &rect, const QPointF &point, double tolerance);
 
+// Grid snapping, for the editor's guide grid (see Grid). A step of 1 means no grid: nothing snaps.
+// A move snaps the top-left corner and keeps the size; a resize snaps the edges being dragged, and the
+// minimum size still holds. The snapped rectangle may be off the grid where the minimum size forces it.
+QRectF snapRect(const QRectF &rect, Handle handle, const Grid &grid, double minSize);
+
+// The rectangle after an arrow key: `direction` is -1, 0 or 1 per axis. On the grid, the item moves
+// `count` lines in that direction. Off the grid, the first press goes to the next line, so the item
+// aligns; a step of 1 moves `count` pixels.
+QRectF gridStepped(const QRectF &rect, int dirX, int dirY, int count, const Grid &grid);
+
 // The rectangle after dragging `handle` by `delta` from `start`. The size never goes below minSize,
 // and the edge opposite a dragged edge stays where it was.
 QRectF resizedRect(const QRectF &start, Handle handle, const QPointF &delta, double minSize);
