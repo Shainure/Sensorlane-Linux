@@ -44,6 +44,8 @@ public:
     // Shows an item's properties, or nothing for null. Does not emit changes.
     // defaultUnit: the sensor's own unit, shown in the Unit field until the user changes it.
     void setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit = QString());
+    // Shown instead of the properties when no single item is selected (several selected, or none).
+    void setPlaceholder(const QString &text);
 
 signals:
     void edit(Inspector::Change change, const QString &label, const QString &mergeKey);
@@ -83,6 +85,7 @@ private:
     QLineEdit *m_unit;
     QPushButton *m_color, *m_fill, *m_background, *m_border;
     QCheckBox *m_track;
+    QLabel *m_placeholder = nullptr;
     QString m_defaultUnit;
     QPushButton *m_unitReset = nullptr;
     QPushButton *m_fit = nullptr;

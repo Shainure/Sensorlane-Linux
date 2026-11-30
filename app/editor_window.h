@@ -16,8 +16,13 @@
 #include <functional>
 
 class QTreeWidget;
+class QTreeWidgetItem;
+class QTabWidget;
 class QLineEdit;
 class QPushButton;
+// Where a drag was dropped in the layer list, relative to the row under the pointer.
+enum class LayerDrop { Above, Below, On, Nowhere };
+
 class EditorCanvas;
 class QSplitter;
 class Inspector;
@@ -93,8 +98,10 @@ private:
     QPushButton *m_group = nullptr;
     QPushButton *m_ungroup = nullptr;
     QSet<QString> m_collapsed;          // the groups that are closed
+    QStringList m_selectedIds;          // the selected items, front to back
     QStringList m_layerSignature;       // what the list was last built from
     void rebuildLayers();
+    void dropLayer(const QString &key, bool isGroup, QTreeWidgetItem *target, LayerDrop where);
     void groupSelected();
     void fitAllTextWidths();
     void setAllGroupsOpen(bool open);
@@ -104,6 +111,8 @@ private:
     bool m_editing = false;
     bool m_loadingPanel = false;
     QSplitter *m_splitter = nullptr;
+    QTabWidget *m_tabs = nullptr;      // Item and Canvas
+    bool m_hadSelection = false;       // the tab follows the selection when it starts or stops
     bool m_closing = false;  // set while the window is being destroyed: its edits are no longer applied
     QLineEdit *m_profileName = nullptr;
     QSpinBox *m_canvasWidth = nullptr;

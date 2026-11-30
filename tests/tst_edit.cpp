@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The editor's rules: hit-testing, handles and resizing, and new item ids.
 #include "profile_edit.h"
+#include "layers.h"
+
+#include <initializer_list>
+#include <utility>
 
 #include <QTest>
 
@@ -11,6 +15,7 @@ class EditTests : public QObject
 private slots:
     void topmostItemIsHit();
     void fitTextWidthFollowsTheText();
+    void layerMovesKeepGroupsTogether();
     void hiddenItemsAreNotHit();
     void handlesAndMove();
     void resizeKeepsTheOppositeEdge();
@@ -110,6 +115,62 @@ void EditTests::fitTextWidthFollowsTheText()
     Item big = shortText;
     big.fontSize = 48;
     QVERIFY(fitTextWidth(big, QStringLiteral("\u00b0C")) > narrow);
+}
+
+// Items as ids and groups, for the stacking tests: "a" is at the back, the list shows the last first.
+static Profile stacked(std::initializer_list<std::pair<const char *, const char *>> items)
+{
+    Profile p;
+    for (const auto &[id, group] : items) {
+        Item it;
+        it.id = QString::fromLatin1(id);
+        it.group = QString::fromLatin1(group);
+        p.items.append(it);
+    }
+    return p;
+}
+
+static QStringList order(const Profile &p)  // front to back, as the list shows
+{
+    QStringList ids;
+    for (int i = p.items.size() - 1; i >= 0; --i)
+        ids << p.items.at(i).id;
+    return ids;
+}
+
+void EditTests::layerMovesKeepGroupsTogether()
+{
+    // Front to back: d (group G), c (G), b, a.
+    Profile p = stacked({{"a", ""}, {"b", ""}, {"c", "G"}, {"d", "G"}});
+    QCOMPARE(order(p), QStringList({"d", "c", "b", "a"}));
+
+    // An item goes above another: it is placed there, and it leaves its group.
+    Profile q = p;
+    QVERIFY(moveLayer(q, QStringLiteral("d"), false, QStringLiteral("a"), false, DropPos::Above));
+    QCOMPARE(order(q), QStringList({"c", "b", "d", "a"}));
+    QCOMPARE(q.items.first().id, QStringLiteral("a"));  // the back item is stored first
+
+    // An item dropped on a group joins it, at the end of the group.
+    Profile r = p;
+    QVERIFY(moveLayer(r, QStringLiteral("a"), false, QStringLiteral("G"), true, DropPos::On));
+    QCOMPARE(r.items.last().group, QStringLiteral("G"));
+    QCOMPARE(order(r), QStringList({"d", "c", "a", "b"}));  // joins at the end of the group
+
+    // A whole group moves as a block, above an item.
+    Profile s = p;
+    QVERIFY(moveLayer(s, QStringLiteral("G"), true, QStringLiteral("a"), false, DropPos::Below));
+    QCOMPARE(order(s), QStringList({"b", "a", "d", "c"}));
+
+    // A group cannot be put inside a group, and nothing changes.
+    Profile t = p;
+    QVERIFY(!moveLayer(t, QStringLiteral("G"), true, QStringLiteral("G"), true, DropPos::On));
+    QCOMPARE(order(t), QStringList({"d", "c", "b", "a"}));
+
+    // Dropped on empty space: the end of the list.
+    Profile u = p;
+    QVERIFY(moveLayer(u, QStringLiteral("d"), false, QString(), false, DropPos::End));
+    QCOMPARE(order(u).last(), QStringLiteral("d"));
+    QCOMPARE(u.items.first().group, QString());
 }
 
 #include "tst_edit.moc"

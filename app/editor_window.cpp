@@ -3,6 +3,7 @@
 
 #include "editor_canvas.h"
 #include "profile_edit.h"
+#include "layers.h"
 #include "desktop_window.h"
 #include "desktop_state.h"
 #include "editor_inspector.h"
@@ -11,6 +12,7 @@
 #include <QAction>
 #include <QPointF>
 
+#include <algorithm>
 #include <functional>
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -28,7 +30,9 @@
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QTreeWidget>
+#include <QGuiApplication>
 #include <QIcon>
+#include <QScreen>
 #include <QSettings>
 #include <QLabel>
 #include <QListWidget>
@@ -53,10 +57,45 @@ Profile defaultProfile()
     return p;
 }
 
+// The name a person gave the item, else its id; then its kind.
 QString kindLabel(const Item &item)
 {
-    return QStringLiteral("%1  (%2)").arg(item.id, itemKindToString(item.kind));
+    const QString shown = item.name.isEmpty() ? item.id : item.name;
+    return QStringLiteral("%1  (%2)").arg(shown, itemKindToString(item.kind));
 }
+
+// The list: a tree of groups and items. A drag moves an item, or a whole group, in the stacking order.
+class LayerTree : public QTreeWidget
+{
+public:
+    // key: the item's id, or the group's name; target: the row it was dropped on (null: below the list).
+    using DropHandler = std::function<void(const QString &key, bool isGroup, QTreeWidgetItem *target, LayerDrop where)>;
+    DropHandler onDrop;
+
+protected:
+    void dropEvent(QDropEvent *event) override
+    {
+        QTreeWidgetItem *source = currentItem();
+        if (!source || !onDrop) {
+            event->ignore();
+            return;
+        }
+        const QVariant groupName = source->data(0, Qt::UserRole + 1);
+        const bool isGroup = groupName.isValid();
+        const QString key = isGroup ? groupName.toString() : source->data(0, Qt::UserRole).toString();
+        QTreeWidgetItem *target = itemAt(event->position().toPoint());
+        LayerDrop where = LayerDrop::Nowhere;
+        switch (dropIndicatorPosition()) {
+        case AboveItem: where = LayerDrop::Above; break;
+        case BelowItem: where = LayerDrop::Below; break;
+        case OnItem: where = LayerDrop::On; break;
+        case OnViewport: break;
+        }
+        event->setDropAction(Qt::IgnoreAction);  // the editor redraws the list itself
+        event->accept();
+        onDrop(key, isGroup, target, where);
+    }
+};
 
 }  // namespace
 
@@ -68,9 +107,17 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     setWindowIcon(QIcon::fromTheme(QStringLiteral("document-edit"), QIcon::fromTheme(QStringLiteral("accessories-text-editor"))));
 
     // The left panel: the items (the front at the top), grouped, with a filter and its buttons.
-    m_layers = new QTreeWidget;
+    auto *layers = new LayerTree;
+    m_layers = layers;
     m_layers->setHeaderHidden(true);
     m_layers->setRootIsDecorated(true);
+    m_layers->setDragEnabled(true);
+    m_layers->setAcceptDrops(true);
+    m_layers->setDropIndicatorShown(true);
+    m_layers->setDragDropMode(QAbstractItemView::InternalMove);
+    layers->onDrop = [this](const QString &key, bool isGroup, QTreeWidgetItem *target, LayerDrop where) {
+        dropLayer(key, isGroup, target, where);
+    };
     m_filter = new QLineEdit;
     m_filter->setPlaceholderText(tr("Filter items"));
     auto *openAll = new QPushButton(tr("Expand all"));
@@ -78,17 +125,16 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     m_group = new QPushButton(tr("Group…"));
     m_group->setToolTip(tr("Put the selected item in a group, or move it to another group"));
     m_ungroup = new QPushButton(tr("Ungroup"));
-    m_ungroup->setToolTip(tr("Take the selected item out of its group"));
+    m_ungroup->setToolTip(tr("Take the selected items out of their groups"));
     connect(m_filter, &QLineEdit::textChanged, this, [this] { m_layerSignature.clear(); refreshLayers(); });
     connect(openAll, &QPushButton::clicked, this, [this] { setAllGroupsOpen(true); });
     connect(closeAll, &QPushButton::clicked, this, [this] { setAllGroupsOpen(false); });
     connect(m_group, &QPushButton::clicked, this, [this] { groupSelected(); });
     connect(m_ungroup, &QPushButton::clicked, this, [this] {
-        const int index = selectedIndex();
-        if (index < 0)
-            return;
         Profile next = m_doc.profile();
-        next.items[index].group.clear();
+        for (Item &item : next.items)
+            if (m_selectedIds.contains(item.id))
+                item.group.clear();
         m_doc.apply(next, tr("Ungroup"));
     });
     // Two rows of buttons: the panel is narrow, and the preview takes the room.
@@ -141,22 +187,33 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
 
     m_canvas = new EditorCanvas;
     m_inspector = new Inspector;
-    // The right panel scrolls: its contents change with the item's kind, and must not resize the window.
-    auto *inspectorContent = new QWidget;
-    auto *inspectorLayout = new QVBoxLayout(inspectorContent);
-    inspectorLayout->addWidget(buildCanvasPanel());
-    inspectorLayout->addWidget(m_inspector);
-    inspectorLayout->addStretch(1);
-    auto *inspectorScroll = new QScrollArea;
-    inspectorScroll->setWidget(inspectorContent);
-    inspectorScroll->setWidgetResizable(true);
-    inspectorScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    inspectorScroll->setMinimumWidth(300);
+    // The right panel has two tabs: the selected item (its properties) and the canvas. Each scrolls, so
+    // a long list of properties does not resize the window.
+    auto scrolled = [](QWidget *content) {
+        auto *scroll = new QScrollArea;
+        scroll->setWidget(content);
+        scroll->setWidgetResizable(true);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        return scroll;
+    };
+    auto *itemContent = new QWidget;
+    auto *itemLayout = new QVBoxLayout(itemContent);
+    itemLayout->addWidget(m_inspector);
+    itemLayout->addStretch(1);
+    auto *canvasContent = new QWidget;
+    auto *canvasLayout = new QVBoxLayout(canvasContent);
+    canvasLayout->addWidget(buildCanvasPanel());
+    canvasLayout->addStretch(1);
+    m_tabs = new QTabWidget;
+    m_tabs->addTab(scrolled(itemContent), tr("Item"));
+    m_tabs->addTab(scrolled(canvasContent), tr("Canvas"));
+    m_tabs->setMinimumWidth(300);
+    m_tabs->setCurrentIndex(1);  // nothing selected at the start: the canvas
 
     m_splitter = new QSplitter;
     m_splitter->addWidget(left);
     m_splitter->addWidget(m_canvas);
-    m_splitter->addWidget(inspectorScroll);
+    m_splitter->addWidget(m_tabs);
     m_splitter->setStretchFactor(1, 1);
     m_splitter->setSizes({180, 800, 300});
     setCentralWidget(m_splitter);
@@ -168,10 +225,16 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     // The window size and the splitter's sizes are remembered (~/.config/sensorlane/editor.conf).
     {
         QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
-        if (settings.contains(QStringLiteral("geometry")))
-            restoreGeometry(settings.value(QStringLiteral("geometry")).toByteArray());
-        else
-            resize(1280, 780);
+        // The size is stored and set directly: restoring the whole geometry also restores a position, which
+        // Wayland ignores, and a position that matches no screen made Qt fall back to the default size.
+        const QRect screen = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->availableGeometry()
+                                                              : QRect(0, 0, 1280, 800);
+        // The default: room for the canvas beside both panels, and small enough for a 1080 px screen.
+        QSize size(1500, 900);
+        if (settings.contains(QStringLiteral("width")) && settings.contains(QStringLiteral("height")))
+            size = QSize(settings.value(QStringLiteral("width")).toInt(), settings.value(QStringLiteral("height")).toInt());
+        size = size.boundedTo(QSize(screen.width() * 9 / 10, screen.height() * 9 / 10));
+        resize(std::max(size.width(), 800), std::max(size.height(), 560));
         if (settings.contains(QStringLiteral("splitter")))
             m_splitter->restoreState(settings.value(QStringLiteral("splitter")).toByteArray());
     }
@@ -186,10 +249,42 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
         }
         onChanged();
     });
-    connect(m_layers, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *current) {
-        if (m_syncing || !current || current->data(0, Qt::UserRole).isNull())
-            return;  // a group row is not an item: it only opens and closes
-        m_selectedId = current->data(0, Qt::UserRole).toString();
+    // Several items can be selected (Ctrl or Shift click). A group row is not an item: it only opens and closes.
+    m_layers->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    connect(m_layers, &QTreeWidget::itemSelectionChanged, this, [this] {
+        if (m_syncing)
+            return;
+        // Only what is visible counts: a range that crosses a closed group must not select the rows hidden in it.
+        QStringList ids;
+        QList<QTreeWidgetItem *> hidden;
+        for (QTreeWidgetItem *row : m_layers->selectedItems()) {
+            if (row->data(0, Qt::UserRole).isNull())
+                continue;
+            if (row->parent() && !row->parent()->isExpanded()) {
+                hidden << row;
+                continue;
+            }
+            ids << row->data(0, Qt::UserRole).toString();
+        }
+        if (!hidden.isEmpty()) {
+            m_syncing = true;
+            for (QTreeWidgetItem *row : hidden)
+                row->setSelected(false);
+            m_syncing = false;
+        }
+        // Front to back, as the list shows them.
+        const Profile &p = m_doc.profile();
+        std::sort(ids.begin(), ids.end(), [&p](const QString &a, const QString &b) {
+            auto index = [&p](const QString &id) {
+                for (int i = 0; i < p.items.size(); ++i)
+                    if (p.items.at(i).id == id)
+                        return i;
+                return -1;
+            };
+            return index(a) > index(b);
+        });
+        m_selectedIds = ids;
+        m_selectedId = ids.size() == 1 ? ids.first() : QString();
         onChanged();
     });
     connect(m_layers, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *item, int) {
@@ -209,6 +304,7 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     connect(m_canvas, &EditorCanvas::selectionChanged, this, [this](int index) {
         const Profile &p = m_doc.profile();
         m_selectedId = index >= 0 && index < p.items.size() ? p.items.at(index).id : QString();
+        m_selectedIds = m_selectedId.isEmpty() ? QStringList() : QStringList{m_selectedId};
         onChanged();
     });
     connect(m_canvas, &EditorCanvas::editBegun, this, [this] { m_editing = true; m_doc.beginEdit(); });
@@ -372,7 +468,8 @@ void EditorWindow::saveLayoutSoon()
 void EditorWindow::saveLayout()
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
-    settings.setValue(QStringLiteral("geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("width"), width());
+    settings.setValue(QStringLiteral("height"), height());
     settings.setValue(QStringLiteral("splitter"), m_splitter->saveState());
 }
 
@@ -536,6 +633,18 @@ void EditorWindow::onChanged()
     if (index >= 0 && m_doc.profile().items.at(index).binding.isSet())
         defaultUnit = m_feed.hub().info(m_doc.profile().items.at(index).binding.key).unit;
     m_inspector->setItem(index >= 0 ? &m_doc.profile().items.at(index) : nullptr, idsExcept(index), defaultUnit);
+    // Selecting an item shows its properties; clearing the selection shows the canvas. Between those, the tab is the user's.
+    const bool anySelected = !m_selectedIds.isEmpty();
+    if (anySelected != m_hadSelection) {
+        m_hadSelection = anySelected;
+        m_tabs->setCurrentIndex(m_hadSelection ? 0 : 1);
+    }
+    if (index < 0) {
+        if (m_selectedIds.size() > 1)
+            m_inspector->setPlaceholder(tr("%1 items selected.\n\nSelect a single item to edit its properties. Group… puts the selected items in one group, and dragging moves them together.").arg(m_selectedIds.size()));
+        else
+            m_inspector->setPlaceholder(tr("No item selected.\n\nClick an item in the list or on the canvas to edit its properties. Ctrl or Shift click selects several."));
+    }
     updateTitle();
 }
 
@@ -553,67 +662,127 @@ void EditorWindow::refreshLayers()
     }
     const int index = selectedIndex();
     m_syncing = true;
-    QTreeWidgetItem *target = nullptr;
-    if (index >= 0) {
-        const QString id = p.items.at(index).id;
-        QTreeWidgetItemIterator it(m_layers);
-        while (*it && !target) {
-            if ((*it)->data(0, Qt::UserRole).toString() == id && !(*it)->data(0, Qt::UserRole).isNull())
-                target = *it;
-            ++it;
-        }
+    // The list shows the selection: every selected item is selected in the list.
+    QTreeWidgetItem *first = nullptr;
+    QTreeWidgetItemIterator it(m_layers);
+    while (*it) {
+        QTreeWidgetItem *row = *it;
+        const bool wanted = !row->data(0, Qt::UserRole).isNull() && m_selectedIds.contains(row->data(0, Qt::UserRole).toString());
+        if (row->isSelected() != wanted)
+            row->setSelected(wanted);
+        if (wanted && !first)
+            first = row;
+        ++it;
     }
-    if (target) {
-        if (m_layers->currentItem() != target)
-            m_layers->setCurrentItem(target);
-    } else {
-        m_layers->setCurrentItem(nullptr);
-    }
+    // The current row moves without changing the selection: a plain setCurrentItem would select only that row.
+    if (first && m_layers->currentItem() != first)
+        m_layers->setCurrentItem(first, 0, QItemSelectionModel::NoUpdate);
     m_syncing = false;
-    m_group->setEnabled(index >= 0);
-    m_ungroup->setEnabled(index >= 0 && !p.items.at(index).group.isEmpty());
+    m_group->setEnabled(!m_selectedIds.isEmpty());
+    bool anyGrouped = false;
+    for (const Item &item : p.items)
+        anyGrouped = anyGrouped || (m_selectedIds.contains(item.id) && !item.group.isEmpty());
+    m_ungroup->setEnabled(anyGrouped);
 }
 
 void EditorWindow::rebuildLayers()
 {
     const Profile &p = m_doc.profile();
     const QString filter = m_filter->text().trimmed();
+    QHash<QString, const Item *> byId;
+    for (const Item &item : p.items)
+        byId.insert(item.id, &item);
+    auto matches = [&filter](const Item &item) {
+        return filter.isEmpty() || kindLabel(item).contains(filter, Qt::CaseInsensitive)
+               || item.group.contains(filter, Qt::CaseInsensitive) || item.id.contains(filter, Qt::CaseInsensitive);
+    };
+    auto itemRow = [](const Item &item) {
+        auto *row = new QTreeWidgetItem(QStringList{kindLabel(item)});
+        row->setData(0, Qt::UserRole, item.id);
+        row->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled);
+        return row;
+    };
     m_syncing = true;
     m_layers->clear();
-    QHash<QString, QTreeWidgetItem *> groupRows;
-    for (int i = p.items.size() - 1; i >= 0; --i) {
-        const Item &item = p.items.at(i);
-        const QString label = kindLabel(item);
-        if (!filter.isEmpty() && !label.contains(filter, Qt::CaseInsensitive)
-            && !item.group.contains(filter, Qt::CaseInsensitive) && !item.name.contains(filter, Qt::CaseInsensitive))
-            continue;
-        auto *row = new QTreeWidgetItem(QStringList{label});
-        row->setData(0, Qt::UserRole, item.id);
-        if (item.group.isEmpty()) {
-            m_layers->addTopLevelItem(row);
+    for (const LayerBlock &block : layerBlocks(p)) {
+        if (block.group.isEmpty()) {
+            const Item *item = byId.value(block.ids.first());
+            if (item && matches(*item))
+                m_layers->addTopLevelItem(itemRow(*item));
             continue;
         }
-        QTreeWidgetItem *&groupRow = groupRows[item.group];
-        if (!groupRow) {
-            // A group takes the place of its front-most item in the list.
-            groupRow = new QTreeWidgetItem(QStringList{item.group});
-            groupRow->setData(0, Qt::UserRole + 1, item.group);
-            groupRow->setFlags(Qt::ItemIsEnabled);
-            QFont bold = groupRow->font(0);
-            bold.setBold(true);
-            groupRow->setFont(0, bold);
-            m_layers->addTopLevelItem(groupRow);
+        QTreeWidgetItem *group = nullptr;
+        for (const QString &id : block.ids) {
+            const Item *item = byId.value(id);
+            if (!item || !matches(*item))
+                continue;
+            if (!group) {
+                group = new QTreeWidgetItem(QStringList{block.group});
+                group->setData(0, Qt::UserRole + 1, block.group);
+                group->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled);
+                QFont bold = group->font(0);
+                bold.setBold(true);
+                group->setFont(0, bold);
+                m_layers->addTopLevelItem(group);
+            }
+            group->addChild(itemRow(*item));
         }
-        groupRow->addChild(row);
-    }
-    // Groups are open unless closed, and open while a filter shows their items.
-    for (auto it = groupRows.constBegin(); it != groupRows.constEnd(); ++it) {
-        QTreeWidgetItem *row = it.value();
-        const bool open = !m_collapsed.contains(it.key()) || !filter.isEmpty();
-        row->setExpanded(open);
-        row->setText(0, QStringLiteral("%1  (%2)").arg(it.key()).arg(row->childCount()));
+        if (group) {
+            // Open unless closed, and open while a filter shows their items.
+            group->setExpanded(!m_collapsed.contains(block.group) || !filter.isEmpty());
+            group->setText(0, QStringLiteral("%1  (%2)").arg(block.group).arg(group->childCount()));
+        }
     }
     m_syncing = false;
+}
+
+// A drop on the list: the item or group moves in the stacking order, as one undo step. Not while a filter
+// is shown (the list then shows only some items, and a move would be ambiguous).
+void EditorWindow::dropLayer(const QString &key, bool isGroup, QTreeWidgetItem *target, LayerDrop where)
+{
+    if (!m_filter->text().trimmed().isEmpty())
+        return;
+    QString targetKey;
+    bool targetIsGroup = false;
+    DropPos pos = DropPos::End;
+    if (target && where != LayerDrop::Nowhere) {
+        const QVariant groupName = target->data(0, Qt::UserRole + 1);
+        targetIsGroup = groupName.isValid();
+        targetKey = targetIsGroup ? groupName.toString() : target->data(0, Qt::UserRole).toString();
+        switch (where) {
+        case LayerDrop::Above: pos = DropPos::Above; break;
+        case LayerDrop::On: pos = DropPos::On; break;
+        default: pos = DropPos::Below; break;
+        }
+    }
+    // A selection of several items moves together: each goes next to the one before it, keeping their order.
+    QStringList keys{key};
+    if (!isGroup && m_selectedIds.size() > 1 && m_selectedIds.contains(key))
+        keys = m_selectedIds;  // front to back
+    // Later, not inside the drop: the list is rebuilt, and the drag has to finish first.
+    QTimer::singleShot(0, this, [this, keys, isGroup, targetKey, targetIsGroup, pos] {
+        Profile next = m_doc.profile();
+        QString anchor = targetKey;
+        bool anchorIsGroup = targetIsGroup;
+        DropPos where = pos;
+        bool moved = false;
+        for (const QString &k : keys) {
+            if (!moveLayer(next, k, isGroup, anchor, anchorIsGroup, where))
+                continue;
+            moved = true;
+            if (where == DropPos::End)
+                continue;
+            if (where == DropPos::Above)
+                continue;  // each goes above the same target: the order is kept
+            if (where == DropPos::On && anchorIsGroup)
+                continue;  // each joins the group, at its end, in order
+            anchor = k;  // the next goes below this one
+            anchorIsGroup = false;
+            where = DropPos::Below;
+        }
+        if (moved)
+            m_doc.apply(next, tr("Move"));
+    });
 }
 
 void EditorWindow::setAllGroupsOpen(bool open)
@@ -654,8 +823,7 @@ void EditorWindow::fitAllTextWidths()
 
 void EditorWindow::groupSelected()
 {
-    const int index = selectedIndex();
-    if (index < 0)
+    if (m_selectedIds.isEmpty())
         return;
     const Profile &p = m_doc.profile();
     // The groups already in use are offered, so the same name is typed the same way each time.
@@ -666,18 +834,21 @@ void EditorWindow::groupSelected()
     bool ok = false;
     const QString name = QInputDialog::getItem(this, tr("Group"),
                                                tr("Group name (a new name makes a new group):"),
-                                               existing, existing.indexOf(p.items.at(index).group), true, &ok).trimmed();
+                                               existing, -1, true, &ok).trimmed();
     if (!ok || name.isEmpty())
         return;
-    m_collapsed.remove(name);  // the group opens to show the item
+    m_collapsed.remove(name);  // the group opens to show its items
     Profile next = p;
-    next.items[index].group = name;
+    for (Item &item : next.items)
+        if (m_selectedIds.contains(item.id))
+            item.group = name;
     m_doc.apply(next, tr("Group"));
 }
 
 void EditorWindow::selectId(const QString &id)
 {
     m_selectedId = id;
+    m_selectedIds = id.isEmpty() ? QStringList() : QStringList{id};
     onChanged();
 }
 
@@ -742,11 +913,12 @@ void EditorWindow::duplicateSelected()
 
 void EditorWindow::deleteSelected()
 {
-    const int index = selectedIndex();
-    if (index < 0)
+    if (m_selectedIds.isEmpty())
         return;
     Profile next = m_doc.profile();
-    next.items.removeAt(index);
+    for (int i = next.items.size() - 1; i >= 0; --i)
+        if (m_selectedIds.contains(next.items.at(i).id))
+            next.items.removeAt(i);
     m_doc.apply(next, tr("Delete"));
     selectId(QString());
 }

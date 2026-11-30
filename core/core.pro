@@ -14,6 +14,7 @@ HEADERS += \
     homeassistant.h \
     secret_store.h \
     names.h \
+    layers.h \
     renderer.h
 SOURCES += \
     sysfs.cpp \
@@ -31,4 +32,5 @@ SOURCES += \
     homeassistant.cpp \
     secret_store.cpp \
     names.cpp \
+    layers.cpp \
     renderer.cpp

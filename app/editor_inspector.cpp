@@ -214,6 +214,11 @@ void setTopGap(QWidget *w, int gap)
 Inspector::Inspector(QWidget *parent) : QWidget(parent)
 {
     m_layout = new QVBoxLayout(this);
+    m_placeholder = new QLabel;
+    m_placeholder->setWordWrap(true);
+    m_placeholder->setMargin(12);
+    setMutedText(m_placeholder);
+    m_layout->addWidget(m_placeholder);
     m_layout->setContentsMargins(0, 0, 0, 0);
     m_layout->setSpacing(0);  // each part sets its own space above it (addPart, addHeading)
 
@@ -609,6 +614,12 @@ void Inspector::showPartsFor(ItemKind kind, bool hasItem)
 }
 
 
+void Inspector::setPlaceholder(const QString &text)
+{
+    m_placeholder->setText(text);
+    m_placeholder->setVisible(!text.isEmpty());
+}
+
 void Inspector::setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit)
 {
     m_loading = true;
@@ -620,6 +631,7 @@ void Inspector::setItem(const Item *item, const QStringList &otherIds, const QSt
         m_loading = false;
         return;
     }
+    m_placeholder->setVisible(false);
     showPartsFor(item->kind, true);
     m_kind->setCurrentIndex(std::max(0, m_kind->findData(static_cast<int>(item->kind))));
     m_currentId = item->id;
