@@ -637,7 +637,13 @@ void EditorWindow::onChanged()
     QString defaultUnit;
     if (index >= 0 && m_doc.profile().items.at(index).binding.isSet())
         defaultUnit = m_feed.hub().info(m_doc.profile().items.at(index).binding.key).unit;
-    m_inspector->setItem(index >= 0 ? &m_doc.profile().items.at(index) : nullptr, idsExcept(index), defaultUnit);
+    QString sensorLabel;
+    if (index >= 0 && m_doc.profile().items.at(index).binding.isSet()) {
+        const SensorInfo info = m_feed.hub().info(m_doc.profile().items.at(index).binding.key);
+        if (!info.key.isEmpty())
+            sensorLabel = info.group.isEmpty() ? info.name : QStringLiteral("%1 · %2").arg(info.group, info.name);
+    }
+    m_inspector->setItem(index >= 0 ? &m_doc.profile().items.at(index) : nullptr, idsExcept(index), defaultUnit, sensorLabel);
     // Selecting an item shows its properties; clearing the selection shows the canvas. Between those, the tab is the user's.
     const bool anySelected = !m_selectedIds.isEmpty();
     if (anySelected != m_hadSelection) {
@@ -951,6 +957,9 @@ void EditorWindow::pickEntity()
             entities.append(info);
     }
     SensorPicker picker(nullptr, entities, false, this);
+    const int current = selectedIndex();
+    if (current >= 0 && !m_doc.profile().items.at(current).haEntity.isEmpty())
+        picker.selectKey(QStringLiteral("ha/") + m_doc.profile().items.at(current).haEntity);
     if (picker.exec() != QDialog::Accepted || picker.key().isEmpty())
         return;
     const QString entity = picker.key().mid(3);
@@ -972,6 +981,9 @@ void EditorWindow::pickSensor()
     if (m_feed.hub().catalogue().isEmpty())
         m_feed.hub().discover();
     SensorPicker picker(&m_app, m_feed.hub().catalogue(), selectedIndex() >= 0, this);
+    // Opens on the sensor the selected item already shows.
+    if (const int current = selectedIndex(); current >= 0)
+        picker.selectKey(m_doc.profile().items.at(current).binding.key);
     if (picker.exec() != QDialog::Accepted)
         return;
     if (picker.addAsNew()) {

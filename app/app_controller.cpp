@@ -5,6 +5,7 @@
 #include "desktop_window.h"
 #include "editor_window.h"
 #include "ha_settings_dialog.h"
+#include "names.h"
 #include "settings.h"
 
 #include <QAction>
@@ -16,6 +17,8 @@
 
 AppController::AppController(QObject *parent) : QObject(parent), m_feed(Profile())
 {
+    m_feed.hub().setRenames(sensorRenames());
+    m_feed.hub().discover();
     m_actions.setConfig(loadHaConfig());
 
     // The panel: a window of this process, fed by pushFrame (no sensor reads of its own).
@@ -214,6 +217,21 @@ void AppController::openHaSettings()
         m_feed.hub().discover();
     });
     m_haSettings->show();
+}
+
+void AppController::renameSensor(const QString &key, const QString &name)
+{
+    QHash<QString, QString> renames = sensorRenames();
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        renames.remove(key);
+    else
+        renames.insert(key, trimmed);
+    QString error;
+    if (!saveSensorRenames(renames, &error))
+        qWarning("%s", qPrintable(error));
+    m_feed.hub().setRenames(renames);
+    m_feed.hub().discover();  // the catalogue takes the new name at once
 }
 
 void AppController::setPanelVisible(bool on)

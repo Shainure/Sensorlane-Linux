@@ -25,6 +25,8 @@ public:
     ~SensorPicker() override;
 
     QString key() const;          // the picked sensor's key
+    // Selects a sensor when the picker opens (the one the selected item already uses). Nothing if it is not listed.
+    void selectKey(const QString &key);
     ItemKind kind() const;        // the kind chosen for a new item
     bool addAsNew() const { return m_addNew_; }
 

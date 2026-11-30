@@ -45,9 +45,11 @@ void SensorHub::discover()
     for (int i = 0; i < int(m_sources.size()); ++i) {
         QList<SensorInfo> found;
         m_sources[i]->discover(found);
-        for (const SensorInfo &info : std::as_const(found)) {
+        for (SensorInfo info : std::as_const(found)) {
             if (byKey.contains(info.key))
                 continue;  // two sensors with one key: the first is kept
+            if (const auto it = m_renames.constFind(info.key); it != m_renames.constEnd())
+                info.name = it.value();
             byKey.insert(info.key, info);
             sourceOf.insert(info.key, i);
             catalogue.append(info);

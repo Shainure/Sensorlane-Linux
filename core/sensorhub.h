@@ -19,6 +19,9 @@ public:
     explicit SensorHub(const Sysfs &fs = Sysfs());
     ~SensorHub();
 
+    // Names the user gave sensors (key -> name). They replace a sensor's own name in the catalogue.
+    void setRenames(const QHash<QString, QString> &renames) { m_renames = renames; }
+
     // Lists the sensors of every source now (cheap; the app calls it every few seconds).
     void discover();
     const QList<SensorInfo> &catalogue() const { return m_catalogue; }
@@ -65,4 +68,5 @@ private:
     QHash<QString, int> m_sourceOf;  // key -> index in m_sources
     QSet<QString> m_wanted;
     QHash<QString, Series> m_series;
+    QHash<QString, QString> m_renames;
 };

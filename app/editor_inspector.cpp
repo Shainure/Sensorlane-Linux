@@ -316,7 +316,11 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     keyLayout->addWidget(m_key, 1);
     keyLayout->addWidget(m_pick);
     addHeading(tr("Sensor"), Sensor);
+    m_keyName = new QLabel;
+    m_keyName->setWordWrap(true);
+    setMutedText(m_keyName);
     addPart(editorField(tr("Sensor"), keyControl, nullptr, tr("The reading this item shows. Pick one with the magnifier.")), Sensor);
+    addPart(m_keyName, Sensor);
     addPart(editorField(tr("Value to show"), m_stat,
                         nullptr, tr("now: the reading now. min, max, avg: since the editor was opened.")), Sensor);
 
@@ -620,7 +624,7 @@ void Inspector::setPlaceholder(const QString &text)
     m_placeholder->setVisible(!text.isEmpty());
 }
 
-void Inspector::setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit)
+void Inspector::setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit, const QString &sensorLabel)
 {
     m_loading = true;
     m_otherIds = otherIds;
@@ -653,6 +657,10 @@ void Inspector::setItem(const Item *item, const QStringList &otherIds, const QSt
     m_max->setValue(item->max);
     m_decimals->setValue(item->decimals);
     m_defaultUnit = defaultUnit;
+    // The key is what the item reads; the label is what people call it. The label is the one to read.
+    m_keyName->setText(sensorLabel);
+    m_keyName->setToolTip(item->binding.key);
+    m_keyName->setVisible(!sensorLabel.isEmpty());
     setTextIfChanged(m_unit, item->unit.isEmpty() ? defaultUnit : item->unit);
     m_showUnit->setChecked(item->showUnit);
     setColor(m_color, item->color);

@@ -32,6 +32,8 @@ public:
 
     // Shows a profile on the panel. The path is remembered for the next start.
     void setProfile(const Profile &profile, const QString &path);
+    // Gives a sensor a name of the user's choosing (empty: back to the sensor's own). Kept for this machine.
+    void renameSensor(const QString &key, const QString &name);
     // Renders the profile as it is now, without reading the sensors again: after an edit.
     void renderNow();
 

@@ -2,6 +2,9 @@
 #include "names.h"
 
 #include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
 #include <QFile>
 #include <QHash>
 #include <QRegularExpression>
@@ -171,4 +174,40 @@ QString chipGroupName(const QString &chip, const QString &pciName, const QString
     };
     const QString base = kinds.value(chip, chip);
     return shortAddress.isEmpty() ? base : base + QStringLiteral(" (") + shortAddress + QLatin1Char(')');
+}
+
+namespace {
+QString renamesPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/sensorlane/sensor-names.json");
+}
+}  // namespace
+
+QHash<QString, QString> sensorRenames()
+{
+    QHash<QString, QString> out;
+    QFile file(renamesPath());
+    if (!file.open(QIODevice::ReadOnly))
+        return out;
+    const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
+    for (auto it = o.constBegin(); it != o.constEnd(); ++it)
+        if (it.value().isString() && !it.value().toString().trimmed().isEmpty())
+            out.insert(it.key(), it.value().toString().trimmed());
+    return out;
+}
+
+bool saveSensorRenames(const QHash<QString, QString> &renames, QString *error)
+{
+    QJsonObject o;
+    for (auto it = renames.constBegin(); it != renames.constEnd(); ++it)
+        o.insert(it.key(), it.value());
+    QDir().mkpath(QFileInfo(renamesPath()).absolutePath());
+    QFile file(renamesPath());
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (error)
+            *error = QStringLiteral("cannot write %1").arg(renamesPath());
+        return false;
+    }
+    file.write(QJsonDocument(o).toJson(QJsonDocument::Indented));
+    return true;
 }

@@ -5,7 +5,11 @@
 
 #include <cmath>
 
+#include "app_controller.h"
+
 #include <QComboBox>
+#include <QInputDialog>
+#include <QMenu>
 #include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QHBoxLayout>
@@ -29,6 +33,32 @@ SensorPicker::SensorPicker(AppController *app, const QList<SensorInfo> &catalogu
     m_tree = new QTreeWidget;
     m_tree->setHeaderLabels({tr("Sensor"), tr("Now")});
     m_tree->setRootIsDecorated(true);
+    // Right-click a sensor to give it a name of your own (kept for this machine; the key is unchanged).
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &at) {
+        QTreeWidgetItem *item = m_tree->itemAt(at);
+        if (!item || !item->data(0, Qt::UserRole).isValid() || !m_app)
+            return;
+        QMenu menu;
+        QAction *rename = menu.addAction(tr("Rename…"));
+        QAction *reset = menu.addAction(tr("Use the sensor's own name"));
+        QAction *picked = menu.exec(m_tree->viewport()->mapToGlobal(at));
+        const QString key = item->data(0, Qt::UserRole).toString();
+        if (picked == rename) {
+            bool ok = false;
+            const QString name = QInputDialog::getText(this, tr("Rename sensor"),
+                                                       tr("A name for %1 (empty: the sensor's own):").arg(key),
+                                                       QLineEdit::Normal, item->text(0), &ok);
+            if (!ok)
+                return;
+            m_app->renameSensor(key, name);
+        } else if (picked == reset) {
+            m_app->renameSensor(key, QString());
+        } else {
+            return;
+        }
+        item->setText(0, m_app->feed().hub().info(key).name);
+    });
     m_tree->header()->setStretchLastSection(false);
     m_tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_tree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -159,6 +189,22 @@ void SensorPicker::accept(bool addNew)
         return;
     m_addNew_ = addNew;
     QDialog::accept();
+}
+
+void SensorPicker::selectKey(const QString &key)
+{
+    for (int g = 0; g < m_tree->topLevelItemCount(); ++g) {
+        QTreeWidgetItem *group = m_tree->topLevelItem(g);
+        for (int c = 0; c < group->childCount(); ++c) {
+            QTreeWidgetItem *child = group->child(c);
+            if (child->data(0, Qt::UserRole).toString() != key)
+                continue;
+            group->setExpanded(true);
+            m_tree->setCurrentItem(child);
+            m_tree->scrollToItem(child);
+            return;
+        }
+    }
 }
 
 QString SensorPicker::key() const

@@ -43,7 +43,9 @@ public:
 
     // Shows an item's properties, or nothing for null. Does not emit changes.
     // defaultUnit: the sensor's own unit, shown in the Unit field until the user changes it.
-    void setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit = QString());
+    // sensorLabel: the readable name of the item's sensor (its group and name), shown under the key.
+    void setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit = QString(),
+                 const QString &sensorLabel = QString());
     // Shown instead of the properties when no single item is selected (several selected, or none).
     void setPlaceholder(const QString &text);
 
@@ -86,6 +88,7 @@ private:
     QPushButton *m_color, *m_fill, *m_background, *m_border;
     QCheckBox *m_track;
     QLabel *m_placeholder = nullptr;
+    QLabel *m_keyName = nullptr;
     QString m_defaultUnit;
     QPushButton *m_unitReset = nullptr;
     QPushButton *m_fit = nullptr;
