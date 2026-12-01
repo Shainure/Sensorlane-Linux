@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The editor's rules: hit-testing, handles and resizing, and new item ids.
 #include "profile_edit.h"
+#include "align.h"
 #include "layers.h"
 #include "profile.h"
 
@@ -24,6 +25,7 @@ private slots:
     void resizeKeepsTheOppositeEdge();
     void resizeStopsAtMinimumSize();
     void uniqueIds();
+    void alignAndDistribute();
 };
 
 void EditTests::topmostItemIsHit()
@@ -81,6 +83,35 @@ void EditTests::resizeStopsAtMinimumSize()
     const QRectF left = resizedRect(r, Handle::Left, QPointF(500, 0), 10);
     QCOMPARE(left.right(), r.right());
     QCOMPARE(left.width(), 10.0);
+}
+
+void EditTests::alignAndDistribute()
+{
+    const QRectF target(100, 50, 200, 80);  // the reference: centre (200, 90)
+    const QRectF r(0, 0, 40, 30);           // sizes are kept by every alignment
+    QCOMPARE(alignRect(r, AlignEdge::Left, target), QRectF(100, 0, 40, 30));
+    QCOMPARE(alignRect(r, AlignEdge::Right, target), QRectF(260, 0, 40, 30));
+    QCOMPARE(alignRect(r, AlignEdge::HCenter, target), QRectF(180, 0, 40, 30));
+    QCOMPARE(alignRect(r, AlignEdge::Top, target), QRectF(0, 50, 40, 30));
+    QCOMPARE(alignRect(r, AlignEdge::Bottom, target), QRectF(0, 100, 40, 30));
+    QCOMPARE(alignRect(r, AlignEdge::VCenter, target), QRectF(0, 75, 40, 30));
+    // An odd width centred on an even one rounds to whole pixels.
+    QCOMPARE(alignRect(QRectF(0, 0, 41, 31), AlignEdge::HCenter, target).left(), 180.0);
+
+    // Distribute: the outer two stay, the middle one moves so both gaps are equal.
+    const QList<QPair<QString, QRectF>> row = {
+        {QStringLiteral("a"), QRectF(0, 0, 20, 10)},
+        {QStringLiteral("b"), QRectF(30, 0, 40, 10)},   // gaps: 10 before, 60 after (uneven)
+        {QStringLiteral("c"), QRectF(140, 0, 20, 10)},
+    };
+    const QHash<QString, QRectF> even = distributeRects(row, true);
+    QCOMPARE(even.value(QStringLiteral("a")).left(), 0.0);
+    QCOMPARE(even.value(QStringLiteral("c")).left(), 140.0);
+    // Total width 80 of 160: 80 spread over two gaps is 40 each: b starts at 20 + 40 = 60.
+    QCOMPARE(even.value(QStringLiteral("b")).left(), 60.0);
+    QCOMPARE(even.value(QStringLiteral("b")).width(), 40.0);
+    // Fewer than three items are left alone.
+    QCOMPARE(distributeRects({row[0], row[1]}, true).value(QStringLiteral("b")).left(), 30.0);
 }
 
 void EditTests::uniqueIds()

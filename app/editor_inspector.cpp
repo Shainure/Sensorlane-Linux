@@ -26,6 +26,8 @@
 #include <QStyle>
 #include <QStyle>
 #include <QVBoxLayout>
+
+#include <cmath>
 #include <QFileDialog>
 #include <QFileInfo>
 
@@ -41,6 +43,7 @@ constexpr unsigned Sensor = Text | Bar | Gauge | Graph;
 constexpr unsigned Range = Bar | Gauge | Graph;
 constexpr unsigned Button = bit(ItemKind::Button);
 constexpr unsigned Labelled = Text | Button;  // kinds that show text
+constexpr unsigned SingleOnly = 1u << 31;  // shown only when one item is selected (not for several)
 
 void setTextIfChanged(QLineEdit *edit, const QString &text)
 {
@@ -48,9 +51,9 @@ void setTextIfChanged(QLineEdit *edit, const QString &text)
         edit->setText(text);  // setting the same text would move the cursor while the user types
 }
 
-QDoubleSpinBox *spin(double min, double max, int decimals, double step)
+MixedDoubleSpin *spin(double min, double max, int decimals, double step)
 {
-    auto *s = new QDoubleSpinBox;
+    auto *s = new MixedDoubleSpin;
     s->setRange(min, max);
     s->setDecimals(decimals);
     s->setSingleStep(step);
@@ -66,7 +69,113 @@ void fillWidth(QWidget *w)
     w->setMinimumWidth(0);
 }
 
+// Two values are the same when the fields would show them the same: a number box shows two decimals,
+// so a difference below that (floating-point noise, or a sub-pixel size) is not a difference the user sees.
+bool sameValue(double a, double b)
+{
+    return std::abs(a - b) < 0.005;
+}
+
+template <typename T>
+bool sameValue(const T &a, const T &b)
+{
+    return a == b;
+}
+
+bool isMixed(const QWidget *w)
+{
+    return w->property("mixed").toBool();
+}
+
+// A line edit showing {multiple} when the items disagree (the text is empty then, and the placeholder says why).
+void setTextMixed(QLineEdit *edit, const QString &text, bool mixed)
+{
+    if (!edit->property("basePlaceholder").isValid())
+        edit->setProperty("basePlaceholder", edit->placeholderText());
+    edit->setProperty("mixed", mixed);
+    edit->setPlaceholderText(mixed ? QObject::tr("{multiple}") : edit->property("basePlaceholder").toString());
+    setTextIfChanged(edit, mixed ? QString() : text);
+}
+
+// A check box that is partly checked when the items disagree.
+void checkMixed(QCheckBox *box, bool on, bool mixed)
+{
+    box->setTristate(mixed);
+    box->setCheckState(mixed ? Qt::PartiallyChecked : on ? Qt::Checked : Qt::Unchecked);
+}
+
+// A drop-down with no choice when the items disagree (its placeholder says {multiple}).
+void comboMixed(QComboBox *box, int index, bool mixed)
+{
+    box->setCurrentIndex(mixed ? -1 : index);
+}
+
 }  // namespace
+
+MixedDoubleSpin::MixedDoubleSpin(QWidget *parent) : QDoubleSpinBox(parent)
+{
+    lineEdit()->setPlaceholderText(tr("{multiple}"));
+    connect(lineEdit(), &QLineEdit::textEdited, this, [this] {
+        // Only a number that reads fully is committed: a half-typed "-" must not write the old value everywhere.
+        QString text = lineEdit()->text();
+        int pos = lineEdit()->cursorPosition();
+        if (text.isEmpty() || validate(text, pos) != QValidator::Acceptable)
+            return;
+        m_mixed = false;
+        interpretText();
+        emit committed(value());
+    });
+}
+
+void MixedDoubleSpin::setMixed(bool mixed)
+{
+    m_mixed = mixed;
+    lineEdit()->setText(mixed ? QString() : textFromValue(value()));
+}
+
+QString MixedDoubleSpin::textFromValue(double value) const
+{
+    return m_mixed ? QString() : QDoubleSpinBox::textFromValue(value);
+}
+
+void MixedDoubleSpin::stepBy(int steps)
+{
+    m_mixed = false;
+    QDoubleSpinBox::stepBy(steps);
+    emit committed(value());
+}
+
+MixedIntSpin::MixedIntSpin(QWidget *parent) : QSpinBox(parent)
+{
+    lineEdit()->setPlaceholderText(tr("{multiple}"));
+    connect(lineEdit(), &QLineEdit::textEdited, this, [this] {
+        QString text = lineEdit()->text();
+        int pos = lineEdit()->cursorPosition();
+        if (text.isEmpty() || validate(text, pos) != QValidator::Acceptable)
+            return;
+        m_mixed = false;
+        interpretText();
+        emit committed(value());
+    });
+}
+
+void MixedIntSpin::setMixed(bool mixed)
+{
+    m_mixed = mixed;
+    lineEdit()->setText(mixed ? QString() : textFromValue(value()));
+}
+
+QString MixedIntSpin::textFromValue(int value) const
+{
+    return m_mixed ? QString() : QSpinBox::textFromValue(value);
+}
+
+void MixedIntSpin::stepBy(int steps)
+{
+    m_mixed = false;
+    QSpinBox::stepBy(steps);
+    emit committed(value());
+}
 
 namespace {
 // Labels and hints: the text color at about 70% opacity, as InfoPanel does (its Opacity = 0.7).
@@ -273,6 +382,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_pick->setFixedWidth(m_pick->sizeHint().height() + 8);
     m_stat = new QComboBox;
     m_stat->addItems({tr("now"), tr("min"), tr("max"), tr("avg")});
+    m_stat->setPlaceholderText(tr("{multiple}"));
 
     m_text = new QLineEdit;
     m_text->setToolTip(tr("{value} is the number or text, {unit} the unit"));
@@ -281,10 +391,11 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_bold = new QCheckBox(tr("On"));
     m_align = new QComboBox;
     m_align->addItems({tr("left"), tr("center"), tr("right")});
+    m_align->setPlaceholderText(tr("{multiple}"));
 
     m_min = spin(-1e9, 1e9, 2, 1);
     m_max = spin(-1e9, 1e9, 2, 1);
-    m_decimals = new QSpinBox;
+    m_decimals = new MixedIntSpin;
     m_decimals->setRange(0, 6);
     m_unit = new QLineEdit;
     m_unit->setMaximumWidth(110);
@@ -340,16 +451,17 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_imageFit->addItem(tr("contain (whole picture)"), QStringLiteral("contain"));
     m_imageFit->addItem(tr("cover (fill, cropped)"), QStringLiteral("cover"));
     m_imageFit->addItem(tr("stretch"), QStringLiteral("stretch"));
-    m_opacity = new QSpinBox;
+    m_imageFit->setPlaceholderText(tr("{multiple}"));
+    m_opacity = new MixedIntSpin;
     m_opacity->setRange(0, 100);
     m_opacity->setSuffix(tr(" %"));
     m_opacityReset = restoreButton(tr("Restore 100 %"));
 
     // The panel, group by group. Every control has a label above it, and some a hint below.
     addHeading(tr("Item"), Any);
-    addPart(editorField(tr("Type"), m_kind, nullptr, tr("Changing the type keeps the position, size and id.")), Any);
-    addPart(editorField(tr("Id"), m_id, nullptr, tr("Used in saved files. Letters, digits, dot, _ and -.")), Any);
-    addPart(editorField(tr("Name"), m_name, nullptr, tr("A name for the list. Not drawn.")), Any);
+    addPart(editorField(tr("Type"), m_kind, nullptr, tr("Changing the type keeps the position, size and id.")), Any | SingleOnly);
+    addPart(editorField(tr("Id"), m_id, nullptr, tr("Used in saved files. Letters, digits, dot, _ and -.")), Any | SingleOnly);
+    addPart(editorField(tr("Name"), m_name, nullptr, tr("A name for the list. Not drawn.")), Any | SingleOnly);
     addPart(editorField(tr("Shown"), m_visible), Any);
 
     addHeading(tr("Position and size"), Any);
@@ -369,7 +481,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_keyName->setWordWrap(true);
     setMutedText(m_keyName);
     addPart(editorField(tr("Sensor"), keyControl, nullptr, tr("The reading this item shows. Pick one with the magnifier.")), Sensor);
-    addPart(m_keyName, Sensor);
+    addPart(m_keyName, Sensor | SingleOnly);
     addPart(editorField(tr("Value to show"), m_stat,
                         nullptr, tr("now: the reading now. min, max, avg: since the editor was opened.")), Sensor);
 
@@ -471,8 +583,8 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     connect(m_name, &QLineEdit::editingFinished, this, [this] {
         if (!m_loading) change(tr("Rename item"), [n = m_name->text()](Item &i) { i.name = n; });
     });
-    for (QDoubleSpinBox *s : {m_x, m_y, m_w, m_h}) {
-        connect(s, &QDoubleSpinBox::valueChanged, this, [this, s] {
+    for (MixedDoubleSpin *s : {m_x, m_y, m_w, m_h}) {
+        connect(s, &MixedDoubleSpin::committed, this, [this, s] {
             if (m_loading) return;
             const double v = s->value();
             const bool moves = s == m_x || s == m_y;
@@ -490,6 +602,8 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     connect(m_kind, &QComboBox::currentIndexChanged, this, [this](int idx) {
         if (m_loading)
             return;
+        if (idx < 0)
+            return;
         const ItemKind kind = static_cast<ItemKind>(m_kind->itemData(idx).toInt());
         change(tr("Type"), [kind](Item &i) {
             i.kind = kind;
@@ -502,19 +616,19 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
             }
         });
     });
-    connect(m_visible, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Visibility"), [on](Item &i) { i.visible = on; }); });
+    connect(m_visible, &QCheckBox::clicked, this, [this](bool on) { if (!m_loading) change(tr("Visibility"), [on](Item &i) { i.visible = on; }); });
     connect(m_key, &QLineEdit::editingFinished, this, [this] {
-        if (!m_loading) change(tr("Sensor"), [k = m_key->text().trimmed()](Item &i) { i.binding.key = k; });
+        if (!m_loading && !isMixed(m_key)) change(tr("Sensor"), [k = m_key->text().trimmed()](Item &i) { i.binding.key = k; });
     });
     connect(m_pick, &QPushButton::clicked, this, [this] { emit pickSensorRequested(); });
     connect(m_haPick, &QPushButton::clicked, this, [this] { emit pickEntityRequested(); });
     connect(m_haEntity, &QLineEdit::editingFinished, this, [this] {
-        if (!m_loading) change(tr("Entity"), [e = m_haEntity->text().trimmed()](Item &i) { i.haEntity = e; });
+        if (!m_loading && !isMixed(m_haEntity)) change(tr("Entity"), [e = m_haEntity->text().trimmed()](Item &i) { i.haEntity = e; });
     });
     connect(m_haService, &QLineEdit::editingFinished, this, [this] {
-        if (!m_loading) change(tr("Service"), [v = m_haService->text().trimmed()](Item &i) { i.haService = v; });
+        if (!m_loading && !isMixed(m_haService)) change(tr("Service"), [v = m_haService->text().trimmed()](Item &i) { i.haService = v; });
     });
-    connect(m_confirm, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Ask before running"), [on](Item &i) { i.confirm = on; }); });
+    connect(m_confirm, &QCheckBox::clicked, this, [this](bool on) { if (!m_loading) change(tr("Ask before running"), [on](Item &i) { i.confirm = on; }); });
     connect(m_imageBrowse, &QPushButton::clicked, this, [this] {
         const QString path = QFileDialog::getOpenFileName(this, tr("Choose a picture"), QString(),
                                                           tr("Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"));
@@ -523,35 +637,35 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     });
     connect(m_imageClear, &QPushButton::clicked, this, [this] { change(tr("Remove picture"), [](Item &i) { i.image.clear(); }); });
     connect(m_imageFit, &QComboBox::currentIndexChanged, this, [this](int idx) {
-        if (m_loading) return;
+        if (m_loading || idx < 0) return;
         const QString fit = m_imageFit->itemData(idx).toString();
         change(tr("Picture fit"), [fit](Item &i) { i.imageFit = fit; });
     });
-    connect(m_opacity, &QSpinBox::valueChanged, this, [this](int v) {
-        if (!m_loading) change(tr("Opacity"), [v](Item &i) { i.opacity = v / 100.0; }, QStringLiteral("opacity:") + m_currentId);
+    connect(m_opacity, &MixedIntSpin::committed, this, [this](int v) {
+        if (!m_loading) change(tr("Opacity"), [v](Item &i) { i.opacity = v / 100.0; }, QStringLiteral("opacity"));
     });
     connect(m_opacityReset, &QPushButton::clicked, this, [this] { change(tr("Opacity"), [](Item &i) { i.opacity = 1.0; }); });
     connect(m_stat, &QComboBox::currentIndexChanged, this, [this](int idx) {
-        if (!m_loading) change(tr("Value"), [idx](Item &i) { i.binding.stat = static_cast<Stat>(idx); });
+        if (!m_loading && idx >= 0) change(tr("Value"), [idx](Item &i) { i.binding.stat = static_cast<Stat>(idx); });
     });
     connect(m_text, &QLineEdit::editingFinished, this, [this] {
-        if (!m_loading) change(tr("Text"), [t = m_text->text()](Item &i) { i.text = t; });
+        if (!m_loading && !isMixed(m_text)) change(tr("Text"), [t = m_text->text()](Item &i) { i.text = t; });
     });
     connect(m_font, &QLineEdit::editingFinished, this, [this] {
-        if (!m_loading) change(tr("Font"), [f = m_font->text()](Item &i) { i.fontFamily = f; });
+        if (!m_loading && !isMixed(m_font)) change(tr("Font"), [f = m_font->text()](Item &i) { i.fontFamily = f; });
     });
-    connect(m_fontSize, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+    connect(m_fontSize, &MixedDoubleSpin::committed, this, [this](double v) {
         if (!m_loading) change(tr("Font size"), [v](Item &i) { i.fontSize = v; }, QStringLiteral("fontSize"));
     });
-    connect(m_bold, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Bold"), [on](Item &i) { i.bold = on; }); });
+    connect(m_bold, &QCheckBox::clicked, this, [this](bool on) { if (!m_loading) change(tr("Bold"), [on](Item &i) { i.bold = on; }); });
     connect(m_align, &QComboBox::currentIndexChanged, this, [this](int idx) {
         static const char *names[] = {"left", "center", "right"};
-        if (!m_loading) change(tr("Align"), [idx](Item &i) { i.align = QLatin1String(names[idx]); });
+        if (!m_loading && idx >= 0) change(tr("Align"), [idx](Item &i) { i.align = QLatin1String(names[idx]); });
     });
-    connect(m_min, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Minimum"), [v](Item &i) { i.min = v; }, QStringLiteral("min")); });
-    connect(m_max, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Maximum"), [v](Item &i) { i.max = v; }, QStringLiteral("max")); });
-    connect(m_decimals, &QSpinBox::valueChanged, this, [this](int v) { if (!m_loading) change(tr("Decimals"), [v](Item &i) { i.decimals = v; }, QStringLiteral("decimals")); });
-    connect(m_showUnit, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Show unit"), [on](Item &i) { i.showUnit = on; }); });
+    connect(m_min, &MixedDoubleSpin::committed, this, [this](double v) { if (!m_loading) change(tr("Minimum"), [v](Item &i) { i.min = v; }, QStringLiteral("min")); });
+    connect(m_max, &MixedDoubleSpin::committed, this, [this](double v) { if (!m_loading) change(tr("Maximum"), [v](Item &i) { i.max = v; }, QStringLiteral("max")); });
+    connect(m_decimals, &MixedIntSpin::committed, this, [this](int v) { if (!m_loading) change(tr("Decimals"), [v](Item &i) { i.decimals = v; }, QStringLiteral("decimals")); });
+    connect(m_showUnit, &QCheckBox::clicked, this, [this](bool on) { if (!m_loading) change(tr("Show unit"), [on](Item &i) { i.showUnit = on; }); });
     connect(m_unitReset, &QPushButton::clicked, this, [this] {
         if (m_loading)
             return;
@@ -559,20 +673,23 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
         setTextIfChanged(m_unit, m_defaultUnit);
     });
     connect(m_fit, &QPushButton::clicked, this, [this] {
-        // The item as it is on screen now: the text in the fields, the unit as shown.
-        Item probe;
-        probe.text = m_text->text();
-        probe.fontFamily = m_font->text();
-        probe.fontSize = m_fontSize->value();
-        probe.bold = m_bold->isChecked();
-        const double width = fitTextWidth(probe, m_unit->text());
-        change(tr("Fit width"), [width](Item &i) { i.rect.setWidth(width); });
+        // Each item is fitted to its own text, font and unit (the selected items may differ).
+        change(tr("Fit width"), [defaults = m_defaultUnits, fallback = m_defaultUnit](Item &i) {
+            const QString d = defaults.value(i.id, fallback);
+            i.rect.setWidth(fitTextWidth(i, i.unit.isEmpty() ? d : i.unit));
+        });
     });
     connect(m_unit, &QLineEdit::editingFinished, this, [this] {
         // The sensor's own unit is stored as "no override", so a later change of the sensor's unit still applies.
-        if (!m_loading) change(tr("Unit"), [u = m_unit->text().trimmed(), d = m_defaultUnit](Item &i) { i.unit = (u == d) ? QString() : u; });
+        if (!m_loading && !isMixed(m_unit)) {
+            // Each item's own sensor unit: an override equal to it is stored as "no override".
+            change(tr("Unit"), [u = m_unit->text().trimmed(), defaults = m_defaultUnits, fallback = m_defaultUnit](Item &i) {
+                const QString d = defaults.value(i.id, fallback);
+                i.unit = (u == d) ? QString() : u;
+            });
+        }
     });
-    connect(m_hasBorder, &QCheckBox::toggled, this, [this](bool on) {
+    connect(m_hasBorder, &QCheckBox::clicked, this, [this](bool on) {
         // Same rule as the defaults: a border needs a color and a width to be drawn.
         if (!m_loading) change(tr("Border"), [on](Item &i) {
             i.border = on ? (i.border.isValid() ? i.border : QColor(Qt::white)) : QColor();
@@ -580,17 +697,17 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
                 i.borderWidth = 1;
         });
     });
-    connect(m_vertical, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Vertical"), [on](Item &i) { i.vertical = on; }); });
-    connect(m_borderWidth, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Border width"), [v](Item &i) { i.borderWidth = v; }, QStringLiteral("borderWidth")); });
-    connect(m_radius, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Corner radius"), [v](Item &i) { i.radius = v; }, QStringLiteral("radius")); });
-    connect(m_startAngle, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Start angle"), [v](Item &i) { i.startAngle = v; }, QStringLiteral("startAngle")); });
-    connect(m_sweep, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Sweep"), [v](Item &i) { i.sweep = v; }, QStringLiteral("sweep")); });
-    connect(m_thickness, &QDoubleSpinBox::valueChanged, this, [this](double v) { if (!m_loading) change(tr("Thickness"), [v](Item &i) { i.thickness = v; }, QStringLiteral("thickness")); });
-    connect(m_area, &QCheckBox::toggled, this, [this](bool on) { if (!m_loading) change(tr("Fill under the line"), [on](Item &i) { i.area = on; }); });
+    connect(m_vertical, &QCheckBox::clicked, this, [this](bool on) { if (!m_loading) change(tr("Vertical"), [on](Item &i) { i.vertical = on; }); });
+    connect(m_borderWidth, &MixedDoubleSpin::committed, this, [this](double v) { if (!m_loading) change(tr("Border width"), [v](Item &i) { i.borderWidth = v; }, QStringLiteral("borderWidth")); });
+    connect(m_radius, &MixedDoubleSpin::committed, this, [this](double v) { if (!m_loading) change(tr("Corner radius"), [v](Item &i) { i.radius = v; }, QStringLiteral("radius")); });
+    connect(m_startAngle, &MixedDoubleSpin::committed, this, [this](double v) { if (!m_loading) change(tr("Start angle"), [v](Item &i) { i.startAngle = v; }, QStringLiteral("startAngle")); });
+    connect(m_sweep, &MixedDoubleSpin::committed, this, [this](double v) { if (!m_loading) change(tr("Sweep"), [v](Item &i) { i.sweep = v; }, QStringLiteral("sweep")); });
+    connect(m_thickness, &MixedDoubleSpin::committed, this, [this](double v) { if (!m_loading) change(tr("Thickness"), [v](Item &i) { i.thickness = v; }, QStringLiteral("thickness")); });
+    connect(m_area, &QCheckBox::clicked, this, [this](bool on) { if (!m_loading) change(tr("Fill under the line"), [on](Item &i) { i.area = on; }); });
 
     pickColor(m_color, tr("Text color"), [](Item &i, const QColor &c) { i.color = c; });
     pickColor(m_shadowColor, tr("Shadow color"), [](Item &i, const QColor &c) { i.shadowColor = c; });
-    connect(m_shadow, &QCheckBox::toggled, this, [this](bool on) {
+    connect(m_shadow, &QCheckBox::clicked, this, [this](bool on) {
         if (m_loading)
             return;
         change(tr("Shadow"), [on](Item &i) {
@@ -604,14 +721,14 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
                 i.shadowOffset = QPointF(2, 2);
         });
     });
-    connect(m_shadowX, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+    connect(m_shadowX, &MixedDoubleSpin::committed, this, [this](double v) {
         if (!m_loading) change(tr("Shadow offset"), [v](Item &i) { i.shadowOffset.setX(v); }, QStringLiteral("shadowX"));
     });
-    connect(m_shadowY, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+    connect(m_shadowY, &MixedDoubleSpin::committed, this, [this](double v) {
         if (!m_loading) change(tr("Shadow offset"), [v](Item &i) { i.shadowOffset.setY(v); }, QStringLiteral("shadowY"));
     });
     pickColor(m_fill, tr("Fill color"), [](Item &i, const QColor &c) { i.fill = c; });
-    connect(m_track, &QCheckBox::toggled, this, [this](bool on) {
+    connect(m_track, &QCheckBox::clicked, this, [this](bool on) {
         if (m_loading)
             return;
         change(tr("Track"), [on](Item &i) {
@@ -629,7 +746,12 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     });
     pickColor(m_background, tr("Track color"), [](Item &i, const QColor &c) { i.background = c; }, false);
     pickColor(m_border, tr("Border color"), [](Item &i, const QColor &c) { i.border = c; });
-    setItem(nullptr, {});
+    // Typing in a {multiple} field makes it the user's value; the check boxes are plain switches after a click.
+    for (QLineEdit *edit : {m_key, m_text, m_font, m_unit, m_haEntity, m_haService})
+        connect(edit, &QLineEdit::textEdited, this, [edit] { edit->setProperty("mixed", false); });
+    for (QCheckBox *box : {m_visible, m_bold, m_showUnit, m_hasBorder, m_vertical, m_area, m_confirm, m_shadow, m_track})
+        connect(box, &QCheckBox::clicked, this, [box] { box->setTristate(false); });
+    setItems({}, {});
 }
 
 void Inspector::addPart(QWidget *widget, unsigned mask)
@@ -673,8 +795,9 @@ void styleColorButton(QPushButton *button, const QColor &c)
 
 void Inspector::setColor(QPushButton *button, const QColor &c)
 {
-    if (button->property("color").value<QColor>() == c)
+    if (!isMixed(button) && button->property("color").value<QColor>() == c)
         return;  // unchanged: restyling a button is slow, so skip it
+    button->setProperty("mixed", false);
     button->setProperty("color", c);
     styleColorButton(button, c);
 }
@@ -701,15 +824,19 @@ void Inspector::change(const QString &label, Change c, const QString &mergeKey)
     emit edit(std::move(c), label, mergeKey);
 }
 
-void Inspector::showPartsFor(ItemKind kind, bool hasItem)
+void Inspector::showPartsFor(unsigned kinds, bool many)
 {
-    // Showing or hiding a field moves the ones below it, and can take the focus away: only do it when the kind changes.
-    if (hasItem == m_shownAny && (!hasItem || kind == m_shownKind))
+    // Showing or hiding a field moves the ones below it, and can take the focus away: only do it when the kinds change.
+    const unsigned key = kinds | (many ? 1u << 30 : 0u);
+    if (key == m_shownKey)
         return;
-    m_shownAny = hasItem;
-    m_shownKind = kind;
-    for (const Part &p : std::as_const(m_parts))
-        p.widget->setVisible(hasItem && (p.mask & bit(kind)));
+    m_shownKey = key;
+    for (const Part &p : std::as_const(m_parts)) {
+        // A part shows when every selected kind has it, and it is not for several items only.
+        const bool kindsFit = kinds != 0 && (p.mask & kinds) == kinds;
+        const bool singleOk = !((p.mask & SingleOnly) && many);
+        p.widget->setVisible(kindsFit && singleOk);
+    }
 }
 
 
@@ -725,69 +852,122 @@ void Inspector::setPlaceholder(const QString &text)
     m_placeholder->setVisible(!text.isEmpty());
 }
 
-void Inspector::setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit, const QString &sensorLabel)
+void Inspector::setItems(const QList<ItemView> &views, const QStringList &otherIds)
 {
     m_loading = true;
     m_otherIds = otherIds;
-    if (!item) {
-        m_shownAny = true;  // force the hide below to run
-        m_shownKind = ItemKind::Text;
-        showPartsFor(ItemKind::Text, false);
+    if (views.isEmpty()) {
+        showPartsFor(0, false);
         m_loading = false;
         return;
     }
+    const ItemView &first = views.first();
+    const Item &item = *first.item;
+    const bool many = views.size() > 1;
+    unsigned kinds = 0;
+    for (const ItemView &v : views)
+        kinds |= bit(v.item->kind);
     m_placeholder->setVisible(false);
-    showPartsFor(item->kind, true);
-    m_kind->setCurrentIndex(std::max(0, m_kind->findData(static_cast<int>(item->kind))));
-    m_currentId = item->id;
-    setTextIfChanged(m_id, item->id);
-    setTextIfChanged(m_name, item->name);
-    m_x->setValue(item->rect.left());
-    m_y->setValue(item->rect.top());
-    m_w->setValue(item->rect.width());
-    m_h->setValue(item->rect.height());
-    m_visible->setChecked(item->visible);
-    setTextIfChanged(m_key, item->binding.key);
-    m_stat->setCurrentIndex(static_cast<int>(item->binding.stat));
-    setTextIfChanged(m_text, item->text);
-    setTextIfChanged(m_font, item->fontFamily);
-    m_fontSize->setValue(item->fontSize);
-    m_bold->setChecked(item->bold);
-    m_align->setCurrentIndex(item->align == QLatin1String("center") ? 1 : item->align == QLatin1String("right") ? 2 : 0);
-    m_min->setValue(item->min);
-    m_max->setValue(item->max);
-    m_decimals->setValue(item->decimals);
-    m_defaultUnit = defaultUnit;
+    showPartsFor(kinds, many);
+
+    // Each field is loaded from the first item, then marked mixed when the selected items disagree on it.
+    auto differs = [&views](auto get) {
+        const auto value = get(views.first());
+        for (const ItemView &v : views) {
+            if (!sameValue(get(v), value))
+                return true;
+        }
+        return false;
+    };
+    auto unitOf = [](const ItemView &v) { return v.item->unit.isEmpty() ? v.defaultUnit : v.item->unit; };
+    auto colorOf = [](const ItemView &v) { return v.item->shadowColor.isValid() ? v.item->shadowColor : QColor(0, 0, 0, 170); };
+    auto alignOf = [](const Item &i) { return i.align == QLatin1String("center") ? 1 : i.align == QLatin1String("right") ? 2 : 0; };
+    auto colorField = [this](QPushButton *button, const QColor &c, bool mixed) {
+        if (!mixed) {
+            setColor(button, c);
+            return;
+        }
+        button->setProperty("mixed", true);
+        button->setProperty("color", QColor());
+        button->setText(tr("{multiple}"));
+        button->setStyleSheet(QString());
+    };
+
+    m_kind->setCurrentIndex(std::max(0, m_kind->findData(static_cast<int>(item.kind))));
+    m_currentId = item.id;
+    setTextIfChanged(m_id, item.id);
+    setTextIfChanged(m_name, item.name);
+    m_x->setValue(item.rect.left());
+    m_y->setValue(item.rect.top());
+    m_w->setValue(item.rect.width());
+    m_h->setValue(item.rect.height());
+    m_fontSize->setValue(item.fontSize);
+    m_min->setValue(item.min);
+    m_max->setValue(item.max);
+    m_decimals->setValue(item.decimals);
+    m_shadowX->setValue(item.shadowOffset.x());
+    m_shadowY->setValue(item.shadowOffset.y());
+    m_borderWidth->setValue(item.borderWidth);
+    m_radius->setValue(item.radius);
+    m_startAngle->setValue(item.startAngle);
+    m_sweep->setValue(item.sweep);
+    m_thickness->setValue(item.thickness);
+    m_opacity->setValue(qRound(item.opacity * 100));
+    m_defaultUnit = first.defaultUnit;
+    m_defaultUnits.clear();
+    for (const ItemView &v : views)
+        m_defaultUnits.insert(v.item->id, v.defaultUnit);
     // The key is what the item reads; the label is what people call it. The label is the one to read.
-    m_keyName->setText(sensorLabel);
-    m_keyName->setToolTip(item->binding.key);
-    m_keyName->setVisible(!sensorLabel.isEmpty());
-    setTextIfChanged(m_unit, item->unit.isEmpty() ? defaultUnit : item->unit);
-    m_showUnit->setChecked(item->showUnit);
-    setColor(m_color, item->color);
-    setColor(m_shadowColor, item->shadowColor.isValid() ? item->shadowColor : QColor(0, 0, 0, 170));
-    m_shadow->setChecked(item->shadowColor.isValid());
-    m_shadowX->setValue(item->shadowOffset.x());
-    m_shadowY->setValue(item->shadowOffset.y());
-    setColor(m_fill, item->fill);
-    setColor(m_background, item->background);
-    m_track->setChecked(item->background.alpha() > 0);
-    setColor(m_border, item->border);
-    m_hasBorder->setChecked(item->border.isValid());
-    m_borderWidth->setValue(item->borderWidth);
-    m_radius->setValue(item->radius);
-    m_startAngle->setValue(item->startAngle);
-    m_sweep->setValue(item->sweep);
-    m_thickness->setValue(item->thickness);
-    m_area->setChecked(item->area);
-    m_vertical->setChecked(item->vertical);
-    setTextIfChanged(m_haEntity, item->haEntity);
-    setTextIfChanged(m_haService, item->haService);
-    m_confirm->setChecked(item->confirm);
-    m_image->setToolTip(item->image);
-    const QFileInfo picture(item->image);
-    setTextIfChanged(m_image, picture.fileName() + (item->image.isEmpty() || picture.exists() ? QString() : tr(" (missing)")));
-    m_imageFit->setCurrentIndex(std::max(0, m_imageFit->findData(item->imageFit)));
-    m_opacity->setValue(qRound(item->opacity * 100));
+    m_keyName->setText(first.sensorLabel);
+    m_keyName->setToolTip(item.binding.key);
+    m_keyName->setVisible(!many && !first.sensorLabel.isEmpty());
+    m_imageFit->setCurrentIndex(std::max(0, m_imageFit->findData(item.imageFit)));
+    m_image->setToolTip(item.image);
+    const QFileInfo picture(item.image);
+    m_stat->setCurrentIndex(static_cast<int>(item.binding.stat));
+    m_align->setCurrentIndex(alignOf(item));
+
+    // The mixed fields. A mixed field shows {multiple} and is written only when the user changes it.
+    m_x->setMixed(differs([](const ItemView &v) { return v.item->rect.left(); }));
+    m_y->setMixed(differs([](const ItemView &v) { return v.item->rect.top(); }));
+    m_w->setMixed(differs([](const ItemView &v) { return v.item->rect.width(); }));
+    m_h->setMixed(differs([](const ItemView &v) { return v.item->rect.height(); }));
+    checkMixed(m_visible, item.visible, differs([](const ItemView &v) { return v.item->visible; }));
+    setTextMixed(m_key, item.binding.key, differs([](const ItemView &v) { return v.item->binding.key; }));
+    comboMixed(m_stat, static_cast<int>(item.binding.stat), differs([](const ItemView &v) { return static_cast<int>(v.item->binding.stat); }));
+    setTextMixed(m_text, item.text, differs([](const ItemView &v) { return v.item->text; }));
+    setTextMixed(m_font, item.fontFamily, differs([](const ItemView &v) { return v.item->fontFamily; }));
+    m_fontSize->setMixed(differs([](const ItemView &v) { return v.item->fontSize; }));
+    checkMixed(m_bold, item.bold, differs([](const ItemView &v) { return v.item->bold; }));
+    comboMixed(m_align, alignOf(item), differs([&alignOf](const ItemView &v) { return alignOf(*v.item); }));
+    m_min->setMixed(differs([](const ItemView &v) { return v.item->min; }));
+    m_max->setMixed(differs([](const ItemView &v) { return v.item->max; }));
+    m_decimals->setMixed(differs([](const ItemView &v) { return v.item->decimals; }));
+    setTextMixed(m_unit, unitOf(first), differs(unitOf));
+    checkMixed(m_showUnit, item.showUnit, differs([](const ItemView &v) { return v.item->showUnit; }));
+    colorField(m_color, item.color, differs([](const ItemView &v) { return v.item->color; }));
+    checkMixed(m_shadow, item.shadowColor.isValid(), differs([](const ItemView &v) { return v.item->shadowColor.isValid(); }));
+    colorField(m_shadowColor, colorOf(first), differs(colorOf));
+    m_shadowX->setMixed(differs([](const ItemView &v) { return v.item->shadowOffset.x(); }));
+    m_shadowY->setMixed(differs([](const ItemView &v) { return v.item->shadowOffset.y(); }));
+    colorField(m_fill, item.fill, differs([](const ItemView &v) { return v.item->fill; }));
+    colorField(m_background, item.background, differs([](const ItemView &v) { return v.item->background; }));
+    checkMixed(m_track, item.background.alpha() > 0, differs([](const ItemView &v) { return v.item->background.alpha() > 0; }));
+    colorField(m_border, item.border, differs([](const ItemView &v) { return v.item->border; }));
+    checkMixed(m_hasBorder, item.border.isValid(), differs([](const ItemView &v) { return v.item->border.isValid(); }));
+    m_borderWidth->setMixed(differs([](const ItemView &v) { return v.item->borderWidth; }));
+    m_radius->setMixed(differs([](const ItemView &v) { return v.item->radius; }));
+    m_startAngle->setMixed(differs([](const ItemView &v) { return v.item->startAngle; }));
+    m_sweep->setMixed(differs([](const ItemView &v) { return v.item->sweep; }));
+    m_thickness->setMixed(differs([](const ItemView &v) { return v.item->thickness; }));
+    checkMixed(m_area, item.area, differs([](const ItemView &v) { return v.item->area; }));
+    checkMixed(m_vertical, item.vertical, differs([](const ItemView &v) { return v.item->vertical; }));
+    setTextMixed(m_haEntity, item.haEntity, differs([](const ItemView &v) { return v.item->haEntity; }));
+    setTextMixed(m_haService, item.haService, differs([](const ItemView &v) { return v.item->haService; }));
+    checkMixed(m_confirm, item.confirm, differs([](const ItemView &v) { return v.item->confirm; }));
+    setTextMixed(m_image, picture.fileName() + (item.image.isEmpty() || picture.exists() ? QString() : tr(" (missing)")),
+                 differs([](const ItemView &v) { return v.item->image; }));
+    comboMixed(m_imageFit, std::max(0, m_imageFit->findData(item.imageFit)), differs([](const ItemView &v) { return v.item->imageFit; }));
+    m_opacity->setMixed(differs([](const ItemView &v) { return qRound(v.item->opacity * 100); }));
     m_loading = false;
 }

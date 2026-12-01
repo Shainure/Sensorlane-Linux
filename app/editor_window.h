@@ -3,6 +3,8 @@
 // inspector for the selected item, and a sensor picker. Everything is undoable.
 #pragma once
 
+#include "align.h"
+
 #include "editor_document.h"
 #include "editor_inspector.h"
 #include "app_controller.h"
@@ -68,7 +70,6 @@ private:
     void refreshLayers();
     void selectId(const QString &id);
     int selectedIndex() const;
-    QStringList idsExcept(int index) const;
 
     void addItem(ItemKind kind, const QString &key);
     void duplicateSelected();
@@ -78,6 +79,20 @@ private:
     void pickSensor();
     void pickEntity();
     void pickSensorForNewItem(ItemKind kind);
+    // Align and distribute: where the selected items go. The reference is the outer edges of the
+    // selection, the key item (the one the selection started with), or the canvas.
+    void alignSelected(AlignEdge edge);
+    void distributeSelected(bool horizontal);
+    void setAlignReference(AlignReference reference);
+    void updateAlignBar();
+    QString keyId() const;  // the key item: the one the selection started with, else the first selected
+    QList<QAction *> m_alignActions;        // two or more selected (one, against the canvas)
+    QList<QAction *> m_distributeActions;   // three or more selected
+    QList<QAction *> m_referenceActions;    // selection, key item, canvas
+    AlignReference m_alignReference = AlignReference::Selection;
+    QString m_anchorId;  // the item the selection started with
+    QAction *m_revertAction = nullptr;  // File > Revert to saved: enabled when there are unsaved changes and a file
+    void revertToSaved();
     void applyToSelected(const std::function<void(Item &)> &change, const QString &label, const QString &mergeKey = QString());
 
     void updateTitle();

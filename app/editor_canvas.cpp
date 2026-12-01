@@ -72,7 +72,10 @@ void EditorCanvas::flushPreview()
         return;
     m_hasPending = false;
     const qint64 started = traceOn ? traceClock.nsecsElapsed() : 0;
-    emit rectPreview(m_pendingIndex, m_pendingRect);  // the window updates the canvas here
+    if (m_pendingGroup)
+        emit groupPreview(m_groupIndices, m_pendingGroupRects);  // the window updates the canvas here
+    else
+        emit rectPreview(m_pendingIndex, m_pendingRect);
     if (traceOn)
         fprintf(stderr, "trace: preview flushed, window took %.2f ms\n", (traceClock.nsecsElapsed() - started) / 1e6);
 }
@@ -118,7 +121,13 @@ void EditorCanvas::setGrid(const Grid &grid, bool show)
 
 void EditorCanvas::setSelected(int index)
 {
-    m_selected = index;
+    setSelection(index >= 0 ? QList<int>{index} : QList<int>(), index);
+}
+
+void EditorCanvas::setSelection(const QList<int> &indices, int primary)
+{
+    m_selection = indices;
+    m_selected = primary;
     update();
 }
 
@@ -203,6 +212,28 @@ void EditorCanvas::paintEvent(QPaintEvent *)
         return;
     const QRectF box = toWidget(m_profile.items.at(m_selected).rect);
     p.setRenderHint(QPainter::Antialiasing, true);
+    if (m_selection.size() > 1) {
+        // Several selected: each is outlined, and a yellow box goes round them all. No handles: they are for one item.
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(QStringLiteral("#4da3ff")), 1.5, Qt::DashLine));
+        QRectF group;
+        bool first = true;
+        for (int index : std::as_const(m_selection)) {
+            if (index < 0 || index >= m_profile.items.size())
+                continue;
+            const QRectF r = toWidget(m_profile.items.at(index).rect);
+            // The key item (the align reference) is outlined solid; the others dashed.
+            p.setPen(index == m_selected ? QPen(QColor(QStringLiteral("#ffffff")), 2) : QPen(QColor(QStringLiteral("#4da3ff")), 1.5, Qt::DashLine));
+            p.drawRect(r);
+            group = first ? r : group.united(r);
+            first = false;
+        }
+        if (!first) {
+            p.setPen(QPen(QColor(QStringLiteral("#ffd166")), 1.5));
+            p.drawRect(group.adjusted(-5, -5, 5, 5));
+        }
+        return;
+    }
     p.setPen(QPen(QColor(QStringLiteral("#4da3ff")), 1.5, Qt::DashLine));
     p.drawRect(box);
     p.setPen(QPen(QColor(QStringLiteral("#ffffff")), 1));
@@ -217,12 +248,33 @@ void EditorCanvas::mousePressEvent(QMouseEvent *event)
     if (event->button() != Qt::LeftButton)
         return;
     const QPointF p = toCanvas(event->position());
+    const int hit = itemAt(m_profile, p);
+    // Ctrl or Shift click adds the item to the selection, or removes it: nothing is dragged.
+    if (event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) {
+        if (hit >= 0)
+            emit selectionToggled(hit);
+        return;
+    }
+    // Pressing an item of a selection of several drags the whole selection (its handles are not shown).
+    if (m_selection.size() > 1 && isSelected(hit)) {
+        m_groupDrag = true;
+        m_groupIndices = m_selection;
+        m_groupStart.clear();
+        for (int index : std::as_const(m_groupIndices))
+            m_groupStart.append(m_profile.items.at(index).rect);
+        m_startRect = m_profile.items.at(hit).rect;  // the item under the pointer sets the snapping
+        m_handle = Handle::Move;
+        m_startPoint = p;
+        m_dragging = true;
+        emit editBegun();
+        update();
+        return;
+    }
     // The selected item's handles take priority over the item under the pointer.
     Handle handle = Handle::None;
-    if (m_selected >= 0 && m_selected < m_profile.items.size())
+    if (m_selection.size() <= 1 && m_selected >= 0 && m_selected < m_profile.items.size())
         handle = handleAt(m_profile.items.at(m_selected).rect, p, handleTolerance());
     if (handle == Handle::None) {
-        const int hit = itemAt(m_profile, p);
         if (hit != m_selected) {
             m_selected = hit;
             emit selectionChanged(hit);
@@ -231,6 +283,7 @@ void EditorCanvas::mousePressEvent(QMouseEvent *event)
             return;
         handle = Handle::Move;
     }
+    m_groupDrag = false;
     m_dragging = true;
     m_handle = handle;
     m_startRect = m_profile.items.at(m_selected).rect;
@@ -247,7 +300,7 @@ void EditorCanvas::mouseMoveEvent(QMouseEvent *event)
     const QPointF p = toCanvas(event->position());
     if (!m_dragging) {
         Handle h = Handle::None;
-        if (m_selected >= 0 && m_selected < m_profile.items.size())
+        if (m_selection.size() <= 1 && m_selected >= 0 && m_selected < m_profile.items.size())
             h = handleAt(m_profile.items.at(m_selected).rect, p, handleTolerance());
         if (h == Handle::None && itemAt(m_profile, p) >= 0)
             h = Handle::Move;
@@ -255,16 +308,38 @@ void EditorCanvas::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     const QPointF delta = p - m_startPoint;
+    if (m_groupDrag) {
+        // The anchor item snaps to the grid, and the others move by the same amount.
+        QRectF anchor = m_startRect.translated(delta);
+        if (!(event->modifiers() & Qt::ControlModifier))
+            anchor = snapRect(anchor, Handle::Move, m_grid, 2);
+        anchor.moveTopLeft(QPointF(std::round(anchor.left()), std::round(anchor.top())));  // a move keeps the size exactly
+        const QPointF shift = anchor.topLeft() - m_startRect.topLeft();
+        m_pendingGroupRects.clear();
+        for (const QRectF &r : std::as_const(m_groupStart))
+            m_pendingGroupRects.append(r.translated(shift));
+        m_pendingGroup = true;
+        m_hasPending = true;
+        if (!m_previewTimer.isActive())
+            m_previewTimer.start();
+        return;
+    }
     QRectF next = resizedRect(m_startRect, m_handle, delta, 2);
     // On the guide grid, unless Ctrl is held: the grid only helps placement, it never moves anything by itself.
     if (!(event->modifiers() & Qt::ControlModifier))
         next = snapRect(next, m_handle, m_grid, 2);
     // Whole canvas pixels.
-    next = QRectF(QPointF(std::round(next.left()), std::round(next.top())),
-                  QPointF(std::round(next.right()), std::round(next.bottom())));
+    if (m_handle == Handle::Move) {
+        // A move keeps the size: only the position is rounded (rounding both edges would change a fractional size).
+        next.moveTopLeft(QPointF(std::round(next.left()), std::round(next.top())));
+    } else {
+        next = QRectF(QPointF(std::round(next.left()), std::round(next.top())),
+                      QPointF(std::round(next.right()), std::round(next.bottom())));
+    }
     // Coalesced: the latest rectangle is sent at most every 16 ms, so a fast mouse costs no more.
     m_pendingIndex = m_selected;
     m_pendingRect = next;
+    m_pendingGroup = false;
     m_hasPending = true;
     if (!m_previewTimer.isActive())
         m_previewTimer.start();

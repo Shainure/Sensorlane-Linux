@@ -17,7 +17,8 @@ HEADERS += \
     layers.h \
     bundle.h \
     defaults.h \
-    renderer.h
+    renderer.h \
+    align.h
 SOURCES += \
     sysfs.cpp \
     sensorhub.cpp \
@@ -37,4 +38,5 @@ SOURCES += \
     layers.cpp \
     bundle.cpp \
     defaults.cpp \
-    renderer.cpp
+    renderer.cpp \
+    align.cpp

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor_window.h"
 
+#include "align.h"
+#include "align_icons.h"
+
+#include <QActionGroup>
+
 #include "editor_canvas.h"
 #include "profile_edit.h"
 #include "bundle.h"
@@ -317,6 +322,54 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     canvasColumn->setContentsMargins(0, 0, 0, 0);
     canvasColumn->setSpacing(0);
     canvasColumn->addWidget(gridBar);
+
+    // The align bar: align and distribute the selection, and choose what it aligns to.
+    auto *alignBar = new QToolBar(tr("Align"));
+    alignBar->setMovable(false);
+    alignBar->setIconSize(QSize(20, 20));
+    struct EdgeButton { AlignIcon icon; AlignEdge edge; const char *tip; };
+    const EdgeButton edges[] = {
+        {AlignIcon::Left, AlignEdge::Left, "Align left edges"},
+        {AlignIcon::HCenter, AlignEdge::HCenter, "Align horizontal centres"},
+        {AlignIcon::Right, AlignEdge::Right, "Align right edges"},
+        {AlignIcon::Top, AlignEdge::Top, "Align top edges"},
+        {AlignIcon::VCenter, AlignEdge::VCenter, "Align vertical middles"},
+        {AlignIcon::Bottom, AlignEdge::Bottom, "Align bottom edges"},
+    };
+    for (const EdgeButton &b : edges) {
+        QAction *action = alignBar->addAction(alignIcon(b.icon), tr(b.tip));
+        action->setToolTip(tr(b.tip));
+        connect(action, &QAction::triggered, this, [this, edge = b.edge] { alignSelected(edge); });
+        m_alignActions.append(action);
+    }
+    alignBar->addSeparator();
+    const struct { AlignIcon icon; bool horizontal; const char *tip; } distributes[] = {
+        {AlignIcon::DistributeH, true, "Distribute horizontally: equal gaps between three or more items"},
+        {AlignIcon::DistributeV, false, "Distribute vertically: equal gaps between three or more items"},
+    };
+    for (const auto &d : distributes) {
+        QAction *action = alignBar->addAction(alignIcon(d.icon), tr(d.tip));
+        action->setToolTip(tr(d.tip));
+        connect(action, &QAction::triggered, this, [this, horizontal = d.horizontal] { distributeSelected(horizontal); });
+        m_distributeActions.append(action);
+    }
+    alignBar->addSeparator();
+    auto *references = new QActionGroup(this);
+    references->setExclusive(true);
+    const struct { AlignIcon icon; AlignReference reference; const char *tip; } refs[] = {
+        {AlignIcon::RefSelection, AlignReference::Selection, "Align to the outer edges of the selection"},
+        {AlignIcon::RefKey, AlignReference::Key, "Align to the key item: the one the selection started with"},
+        {AlignIcon::RefCanvas, AlignReference::Canvas, "Align to the canvas (also with one item selected)"},
+    };
+    for (const auto &r : refs) {
+        QAction *action = alignBar->addAction(alignIcon(r.icon), tr(r.tip));
+        action->setToolTip(tr(r.tip));
+        action->setCheckable(true);
+        action->setActionGroup(references);
+        connect(action, &QAction::triggered, this, [this, reference = r.reference] { setAlignReference(reference); });
+        m_referenceActions.append(action);
+    }
+    canvasColumn->addWidget(alignBar);
     canvasColumn->addWidget(m_canvas, 1);
     m_splitter->addWidget(canvasHolder);
     m_splitter->addWidget(m_tabs);
@@ -342,6 +395,8 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
         size = size.boundedTo(QSize(screen.width() * 9 / 10, screen.height() * 9 / 10));
         resize(std::max(size.width(), 800), std::max(size.height(), 560));
         m_showGrid = settings.value(QStringLiteral("showGrid"), false).toBool();
+        const int reference = settings.value(QStringLiteral("alignReference"), 0).toInt();
+        m_alignReference = static_cast<AlignReference>(qBound(0, reference, 2));
         m_canvas->setMargin(settings.value(QStringLiteral("canvasMargin"), 20).toInt());
         if (settings.contains(QStringLiteral("splitter")))
             m_splitter->restoreState(settings.value(QStringLiteral("splitter")).toByteArray());
@@ -412,8 +467,36 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     connect(m_canvas, &EditorCanvas::selectionChanged, this, [this](int index) {
         const Profile &p = m_doc.profile();
         m_selectedId = index >= 0 && index < p.items.size() ? p.items.at(index).id : QString();
+        m_anchorId = m_selectedId;
         m_selectedIds = m_selectedId.isEmpty() ? QStringList() : QStringList{m_selectedId};
         onChanged();
+    });
+    // Ctrl or Shift click on the canvas adds the item to the selection, or removes it.
+    connect(m_canvas, &EditorCanvas::selectionToggled, this, [this](int index) {
+        const Profile &p = m_doc.profile();
+        if (index < 0 || index >= p.items.size())
+            return;
+        const QString id = p.items.at(index).id;
+        if (m_selectedIds.contains(id)) {
+            m_selectedIds.removeAll(id);
+            if (m_anchorId == id)
+                m_anchorId.clear();
+        } else {
+            if (m_selectedIds.isEmpty())
+                m_anchorId = id;  // the selection starts here: this is the key item
+            m_selectedIds.append(id);
+        }
+        // As in the list: the single-item actions (duplicate, move up, ...) are for one selected item only.
+        m_selectedId = m_selectedIds.size() == 1 ? m_selectedIds.first() : QString();
+        onChanged();
+    });
+    connect(m_canvas, &EditorCanvas::groupPreview, this, [this](const QList<int> &indices, const QList<QRectF> &rects) {
+        Profile p = m_doc.profile();
+        for (int k = 0; k < indices.size() && k < rects.size(); ++k) {
+            if (indices.at(k) >= 0 && indices.at(k) < p.items.size())
+                p.items[indices.at(k)].rect = rects.at(k);
+        }
+        m_doc.preview(p);
     });
     connect(m_canvas, &EditorCanvas::editBegun, this, [this] { m_editing = true; m_doc.beginEdit(); });
     connect(m_canvas, &EditorCanvas::rectPreview, this, [this](int index, QRectF rect) {
@@ -425,7 +508,8 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     });
     connect(m_canvas, &EditorCanvas::editEnded, this, [this](const QString &label) {
         m_editing = false;
-        m_doc.endEdit(label);
+        const int count = m_selectedIds.size();
+        m_doc.endEdit(count > 1 ? tr("%1 (%2 items)").arg(label).arg(count) : label);
     });
     connect(m_canvas, &EditorCanvas::nudged, this, [this](int dirX, int dirY, int count) { nudgeSelected(dirX, dirY, count); });
 
@@ -461,6 +545,8 @@ void EditorWindow::buildMenus()
     });
     file->addAction(tr("&Save"), QKeySequence::Save, this, [this] { save(); });
     file->addAction(tr("Save &As…"), QKeySequence::SaveAs, this, [this] { saveAs(); });
+    m_revertAction = file->addAction(tr("&Revert to saved"), this, [this] { revertToSaved(); });
+    m_revertAction->setToolTip(tr("Discard the changes since the last save and reload the file"));
     file->addSeparator();
     file->addAction(tr("&Quit"), QKeySequence::Quit, this, [this] { close(); });
 
@@ -486,6 +572,22 @@ void EditorWindow::buildMenus()
     insert->addAction(tr("Sensor item…"), QKeySequence(QStringLiteral("Ctrl+I")), this, [this] { pickSensor(); });
     insert->addAction(tr("Button (Home Assistant)"), this, [this] { addItem(ItemKind::Button, QString()); });
     insert->addAction(tr("Image"), this, [this] { addItem(ItemKind::Image, QString()); });
+}
+
+void EditorWindow::revertToSaved()
+{
+    // Back to the file as last saved: every change since then goes, in one step (not many undos).
+    if (m_doc.path().isEmpty() || !m_doc.isDirty())
+        return;
+    const auto answer = QMessageBox::question(this, tr("Revert to saved"),
+                                              tr("Discard all changes since the last save and reload the file? This cannot be undone."),
+                                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer != QMessageBox::Yes)
+        return;
+    m_selectedId.clear();
+    m_selectedIds.clear();
+    m_anchorId.clear();
+    openFile(m_doc.path());  // loads the file, clears the undo history, and marks it clean
 }
 
 bool EditorWindow::maybeDiscard()
@@ -609,17 +711,6 @@ int EditorWindow::selectedIndex() const
             return i;
     }
     return -1;
-}
-
-QStringList EditorWindow::idsExcept(int index) const
-{
-    QStringList ids;
-    const Profile &p = m_doc.profile();
-    for (int i = 0; i < p.items.size(); ++i) {
-        if (i != index)
-            ids << p.items.at(i).id;
-    }
-    return ids;
 }
 
 QWidget *EditorWindow::buildCanvasPanel()
@@ -779,32 +870,54 @@ void EditorWindow::onChanged()
     const int index = selectedIndex();
     if (index < 0)
         m_selectedId.clear();
-    m_canvas->setSelected(index);
-    refreshLayers();
-    // The sensor's own unit is what the Unit field shows when no override is set.
-    QString defaultUnit;
-    if (index >= 0 && m_doc.profile().items.at(index).binding.isSet())
-        defaultUnit = m_feed.hub().info(m_doc.profile().items.at(index).binding.key).unit;
-    QString sensorLabel;
-    if (index >= 0 && m_doc.profile().items.at(index).binding.isSet()) {
-        const SensorInfo info = m_feed.hub().info(m_doc.profile().items.at(index).binding.key);
-        if (!info.key.isEmpty())
-            sensorLabel = info.group.isEmpty() ? info.name : QStringLiteral("%1 · %2").arg(info.group, info.name);
+    // The canvas outlines every selected item; its handles belong to one of them.
+    QList<int> indices;
+    for (int i = 0; i < m_doc.profile().items.size(); ++i) {
+        if (m_selectedIds.contains(m_doc.profile().items.at(i).id))
+            indices.append(i);
     }
+    // The key item is the canvas's primary: outlined solid, and its handles when it is the only one.
+    int primaryIndex = index;
+    if (index < 0) {
+        const QString key = keyId();
+        for (int i = 0; i < m_doc.profile().items.size(); ++i) {
+            if (m_doc.profile().items.at(i).id == key)
+                primaryIndex = i;
+        }
+    }
+    m_canvas->setSelection(indices, primaryIndex);
+    updateAlignBar();
+    refreshLayers();
     m_defaults->setDefaults(m_doc.profile().defaults, m_app.computerDefaults());
-    m_inspector->setItem(index >= 0 ? &m_doc.profile().items.at(index) : nullptr, idsExcept(index), defaultUnit, sensorLabel);
+    // The Item tab shows every selected item: one item in full, or several, sharing the fields they have.
+    QList<Inspector::ItemView> views;
+    QStringList others;
+    for (const Item &item : m_doc.profile().items) {
+        if (!m_selectedIds.contains(item.id)) {
+            others << item.id;
+            continue;
+        }
+        Inspector::ItemView view;
+        view.item = &item;
+        if (item.binding.isSet()) {
+            // The sensor's own unit is what the Unit field shows when no override is set.
+            const SensorInfo info = m_feed.hub().info(item.binding.key);
+            view.defaultUnit = info.unit;
+            if (!info.key.isEmpty())
+                view.sensorLabel = info.group.isEmpty() ? info.name : QStringLiteral("%1 · %2").arg(info.group, info.name);
+        }
+        views.append(view);
+    }
+    m_inspector->setItems(views, others);
     // Selecting an item shows its properties; clearing the selection shows the canvas. Between those, the tab is the user's.
     const bool anySelected = !m_selectedIds.isEmpty();
     if (anySelected != m_hadSelection) {
         m_hadSelection = anySelected;
         m_tabs->setCurrentIndex(m_hadSelection ? 0 : 1);
     }
-    if (index < 0) {
-        if (m_selectedIds.size() > 1)
-            m_inspector->setPlaceholder(tr("%1 items selected.\n\nSelect a single item to edit its properties. Group… puts the selected items in one group, and dragging moves them together.").arg(m_selectedIds.size()));
-        else
-            m_inspector->setPlaceholder(tr("No item selected.\n\nClick an item in the list or on the canvas to edit its properties. Ctrl or Shift click selects several."));
-    }
+    m_inspector->setPlaceholder(views.isEmpty()
+        ? tr("No item selected.\n\nClick an item in the list or on the canvas to edit its properties. Ctrl or Shift click selects several.")
+        : QString());
     updateTitle();
 }
 
@@ -820,7 +933,6 @@ void EditorWindow::refreshLayers()
         m_layerSignature = signature;
         rebuildLayers();
     }
-    const int index = selectedIndex();
     m_syncing = true;
     // The list shows the selection: every selected item is selected in the list.
     QTreeWidgetItem *first = nullptr;
@@ -1051,6 +1163,7 @@ void EditorWindow::groupSelected()
 void EditorWindow::selectId(const QString &id)
 {
     m_selectedId = id;
+    m_anchorId = id;
     m_selectedIds = id.isEmpty() ? QStringList() : QStringList{id};
     onChanged();
 }
@@ -1071,22 +1184,115 @@ void EditorWindow::updateTitle()
 {
     const QString name = m_doc.path().isEmpty() ? tr("Untitled") : QFileInfo(m_doc.path()).fileName();
     setWindowTitle(QStringLiteral("%1%2 — Sensorlane editor").arg(name, m_doc.isDirty() ? QStringLiteral(" *") : QString()));
+    if (m_revertAction)
+        m_revertAction->setEnabled(m_doc.isDirty() && !m_doc.path().isEmpty());
+}
+
+QString EditorWindow::keyId() const
+{
+    return m_selectedIds.contains(m_anchorId) ? m_anchorId : m_selectedIds.value(0);
+}
+
+void EditorWindow::updateAlignBar()
+{
+    const int count = m_selectedIds.size();
+    const bool canvasReference = m_alignReference == AlignReference::Canvas;
+    for (QAction *action : std::as_const(m_alignActions))
+        action->setEnabled(count >= 2 || (canvasReference && count >= 1));
+    for (QAction *action : std::as_const(m_distributeActions))
+        action->setEnabled(count >= 3);
+    m_referenceActions.at(int(m_alignReference))->setChecked(true);
+}
+
+void EditorWindow::setAlignReference(AlignReference reference)
+{
+    m_alignReference = reference;
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("sensorlane"), QStringLiteral("editor"));
+    settings.setValue(QStringLiteral("alignReference"), int(reference));
+    updateAlignBar();
+}
+
+void EditorWindow::alignSelected(AlignEdge edge)
+{
+    // The target is one rectangle: the selection's outer edges, the key item, or the canvas.
+    const Profile &p = m_doc.profile();
+    const QString key = keyId();
+    const bool byKey = m_alignReference == AlignReference::Key;
+    QRectF target;
+    if (m_alignReference == AlignReference::Canvas) {
+        target = QRectF(0, 0, p.width, p.height);
+    } else if (byKey) {
+        for (const Item &item : p.items) {
+            if (item.id == key)
+                target = item.rect;
+        }
+    } else {
+        bool first = true;
+        for (const Item &item : p.items) {
+            if (!m_selectedIds.contains(item.id))
+                continue;
+            target = first ? item.rect : target.united(item.rect);
+            first = false;
+        }
+    }
+    QString label;
+    switch (edge) {
+    case AlignEdge::Left:    label = tr("Align left edges"); break;
+    case AlignEdge::HCenter: label = tr("Align horizontal centres"); break;
+    case AlignEdge::Right:   label = tr("Align right edges"); break;
+    case AlignEdge::Top:     label = tr("Align top edges"); break;
+    case AlignEdge::VCenter: label = tr("Align vertical middles"); break;
+    case AlignEdge::Bottom:  label = tr("Align bottom edges"); break;
+    }
+    // One undo step for all of them. The key item stays where it is when the others line up with it.
+    applyToSelected([edge, target, key, byKey](Item &i) {
+        if (byKey && i.id == key)
+            return;
+        i.rect = alignRect(i.rect, edge, target);
+    }, label);
+}
+
+void EditorWindow::distributeSelected(bool horizontal)
+{
+    QList<QPair<QString, QRectF>> items;
+    for (const Item &item : m_doc.profile().items) {
+        if (m_selectedIds.contains(item.id))
+            items.append(qMakePair(item.id, item.rect));
+    }
+    const QHash<QString, QRectF> placed = distributeRects(items, horizontal);
+    applyToSelected([placed](Item &i) {
+        if (placed.contains(i.id))
+            i.rect = placed.value(i.id);
+    }, horizontal ? tr("Distribute horizontally") : tr("Distribute vertically"));
 }
 
 void EditorWindow::applyToSelected(const std::function<void(Item &)> &change, const QString &label, const QString &mergeKey)
 {
-    if (m_closing)
-        return;
-    const int index = selectedIndex();
-    if (index < 0)
+    // One change, applied to every selected item, is one undo step ("Undo <label>", with the count if several).
+    if (m_closing || m_selectedIds.isEmpty())
         return;
     Profile next = m_doc.profile();
-    const QString oldId = next.items[index].id;
-    change(next.items[index]);
-    // A rename keeps the item selected: the selection follows the id.
-    if (next.items[index].id != oldId && m_selectedId == oldId)
-        m_selectedId = next.items[index].id;
-    m_doc.apply(next, label, mergeKey);
+    for (Item &item : next.items) {
+        if (!m_selectedIds.contains(item.id))
+            continue;
+        const QString oldId = item.id;
+        change(item);
+        // A rename keeps the item selected: the selection follows the id.
+        if (item.id != oldId) {
+            for (QString &id : m_selectedIds) {
+                if (id == oldId)
+                    id = item.id;
+            }
+            if (m_selectedId == oldId)
+                m_selectedId = item.id;
+        }
+    }
+    const int count = m_selectedIds.size();
+    const QString text = count > 1 ? tr("%1 (%2 items)").arg(label).arg(count) : label;
+    // Separate selections never merge into one undo step: the key carries the selected ids.
+    QStringList ids = m_selectedIds;
+    ids.sort();
+    m_doc.apply(next, text, mergeKey.isEmpty() ? QString() : mergeKey + QLatin1Char(':') + ids.join(QLatin1Char(',')));
 }
 
 void EditorWindow::addItem(ItemKind kind, const QString &key)
@@ -1233,10 +1439,23 @@ void EditorWindow::pickSensor()
 {
     if (m_feed.hub().catalogue().isEmpty())
         m_feed.hub().discover();
-    SensorPicker picker(&m_app, m_feed.hub().catalogue(), selectedIndex() >= 0, this);
-    // Opens on the sensor the selected item already shows.
-    if (const int current = selectedIndex(); current >= 0)
-        picker.selectKey(m_doc.profile().items.at(current).binding.key);
+    const bool anySelected = !m_selectedIds.isEmpty();
+    SensorPicker picker(&m_app, m_feed.hub().catalogue(), anySelected, this);
+    // Opens on the sensor the selected items share (nothing when they differ).
+    if (anySelected) {
+        QString shared;
+        bool same = true;
+        for (const Item &item : m_doc.profile().items) {
+            if (!m_selectedIds.contains(item.id))
+                continue;
+            if (shared.isNull())
+                shared = item.binding.key;
+            else if (item.binding.key != shared)
+                same = false;
+        }
+        if (same && !shared.isEmpty())
+            picker.selectKey(shared);
+    }
     if (picker.exec() != QDialog::Accepted)
         return;
     if (picker.addAsNew()) {
@@ -1244,19 +1463,17 @@ void EditorWindow::pickSensor()
         return;
     }
     const QString key = picker.key();
-    const int index = selectedIndex();
-    const bool isButton = index >= 0 && m_doc.profile().items.at(index).kind == ItemKind::Button;
-    if (isButton && key.startsWith(QLatin1String("ha/"))) {
-        // A button takes a Home Assistant entity, not a sensor binding.
-        const QString entity = key.mid(3);
-        applyToSelected([entity](Item &i) {
-            i.haEntity = entity;
+    // A button takes a Home Assistant entity, not a sensor binding; the other kinds take the sensor.
+    const bool entity = key.startsWith(QLatin1String("ha/"));
+    applyToSelected([key, entity](Item &i) {
+        if (i.kind == ItemKind::Button && entity) {
+            i.haEntity = key.mid(3);
             if (i.haService.isEmpty())
                 i.haService = QStringLiteral("homeassistant.toggle");
-        }, tr("Entity"));
-        return;
-    }
-    applyToSelected([key](Item &i) { i.binding.key = key; }, tr("Sensor"));
+            return;
+        }
+        i.binding.key = key;
+    }, tr("Sensor"));
 }
 
 void EditorWindow::pickSensorForNewItem(ItemKind kind)

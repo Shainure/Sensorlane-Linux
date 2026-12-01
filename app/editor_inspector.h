@@ -6,6 +6,9 @@
 
 #include "profile.h"
 
+#include <QDoubleSpinBox>
+#include <QMap>
+#include <QSpinBox>
 #include <QWidget>
 
 #include <functional>
@@ -39,6 +42,38 @@ void setTopGap(QWidget *w, int gap);
 // whichever reads on the color. Used by every color button, so they all look and behave alike.
 void styleColorButton(QPushButton *button, const QColor &color);
 
+// A number box that can show "{multiple}" when the selected items differ. It reports only what the user
+// types or steps (committed), never a value set by the inspector while it loads.
+class MixedDoubleSpin : public QDoubleSpinBox
+{
+    Q_OBJECT
+public:
+    explicit MixedDoubleSpin(QWidget *parent = nullptr);
+    void setMixed(bool mixed);
+signals:
+    void committed(double value);
+protected:
+    QString textFromValue(double value) const override;
+    void stepBy(int steps) override;
+private:
+    bool m_mixed = false;
+};
+
+class MixedIntSpin : public QSpinBox
+{
+    Q_OBJECT
+public:
+    explicit MixedIntSpin(QWidget *parent = nullptr);
+    void setMixed(bool mixed);
+signals:
+    void committed(int value);
+protected:
+    QString textFromValue(int value) const override;
+    void stepBy(int steps) override;
+private:
+    bool m_mixed = false;
+};
+
 class Inspector : public QWidget
 {
     Q_OBJECT
@@ -46,13 +81,19 @@ class Inspector : public QWidget
 public:
     using Change = std::function<void(Item &)>;
 
+    // One selected item, with what the Item tab needs to show about it.
+    struct ItemView {
+        const Item *item = nullptr;
+        QString defaultUnit;  // the sensor's own unit (shown in Unit until overridden)
+        QString sensorLabel;  // the sensor's readable name, shown under the key
+    };
+
     explicit Inspector(QWidget *parent = nullptr);
 
-    // Shows an item's properties, or nothing for null. Does not emit changes.
-    // defaultUnit: the sensor's own unit, shown in the Unit field until the user changes it.
-    // sensorLabel: the readable name of the item's sensor (its group and name), shown under the key.
-    void setItem(const Item *item, const QStringList &otherIds, const QString &defaultUnit = QString(),
-                 const QString &sensorLabel = QString());
+    // Shows the properties of the selected items: one item shows all of its fields; several show the fields
+    // of the kinds they all have, and a field the items disagree on shows {multiple}. Does not emit changes.
+    // otherIds: the ids of the items not selected (an id must be unique). Empty views show nothing.
+    void setItems(const QList<ItemView> &views, const QStringList &otherIds);
     // Shown instead of the properties when no single item is selected (several selected, or none).
     void setPlaceholder(const QString &text);
     // The single step of the position fields follows the grid's step (typed values are not snapped).
@@ -73,7 +114,7 @@ private:
     void setColor(QPushButton *button, const QColor &c);
     void pickColor(QPushButton *button, const QString &label, std::function<void(Item &, const QColor &)> apply, bool withAlpha = true);
     void change(const QString &label, Change c, const QString &mergeKey = QString());
-    void showPartsFor(ItemKind kind, bool hasItem);
+    void showPartsFor(unsigned kinds, bool many);
 
     QVBoxLayout *m_layout;
     bool m_lastWasHeading = false;
@@ -81,33 +122,34 @@ private:
     QComboBox *m_kind;  // the item's type: changing it changes the kind, keeping position and id
     QLineEdit *m_id;
     QLineEdit *m_name;
-    QDoubleSpinBox *m_x, *m_y, *m_w, *m_h;
+    MixedDoubleSpin *m_x, *m_y, *m_w, *m_h;
     QCheckBox *m_visible;
     QLineEdit *m_key;
     QPushButton *m_pick;
     QComboBox *m_stat;
     QLineEdit *m_text;
     QLineEdit *m_font;
-    QDoubleSpinBox *m_fontSize;
+    MixedDoubleSpin *m_fontSize;
     QCheckBox *m_bold;
     QComboBox *m_align;
-    QDoubleSpinBox *m_min, *m_max;
-    QSpinBox *m_decimals;
+    MixedDoubleSpin *m_min, *m_max;
+    MixedIntSpin *m_decimals;
     QLineEdit *m_unit;
     QPushButton *m_color, *m_fill, *m_background, *m_border;
     QCheckBox *m_track;
     QLabel *m_placeholder = nullptr;
     QLabel *m_keyName = nullptr;
     QString m_defaultUnit;
+    QMap<QString, QString> m_defaultUnits;  // each selected item's sensor unit, by id: the Unit field is per item
     QPushButton *m_unitReset = nullptr;
     QPushButton *m_fit = nullptr;
     QCheckBox *m_shadow;
-    QDoubleSpinBox *m_shadowX, *m_shadowY;
+    MixedDoubleSpin *m_shadowX, *m_shadowY;
     QPushButton *m_shadowColor;
     QCheckBox *m_showUnit;  // the bar's track on or off (off is transparent)
     QCheckBox *m_hasBorder;
-    QDoubleSpinBox *m_borderWidth, *m_radius;
-    QDoubleSpinBox *m_startAngle, *m_sweep, *m_thickness;
+    MixedDoubleSpin *m_borderWidth, *m_radius;
+    MixedDoubleSpin *m_startAngle, *m_sweep, *m_thickness;
     QCheckBox *m_area;
     QCheckBox *m_vertical = nullptr;
     QLineEdit *m_haEntity;
@@ -118,11 +160,10 @@ private:
     QPushButton *m_imageBrowse;
     QPushButton *m_imageClear;
     QComboBox *m_imageFit;
-    QSpinBox *m_opacity;
+    MixedIntSpin *m_opacity;
     QPushButton *m_opacityReset;
     QStringList m_otherIds;
     QString m_currentId;  // the id of the item shown
     bool m_loading = false;
-    bool m_shownAny = false;      // whether any item is shown
-    ItemKind m_shownKind = ItemKind::Text;
+    unsigned m_shownKey = ~0u;    // the kinds and count the parts were last shown for
 };

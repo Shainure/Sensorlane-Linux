@@ -27,6 +27,8 @@ public:
     void setProfile(const Profile &profile);   // the geometry shown and edited
     void setFrame(const QImage &frame);        // the live picture under the outlines
     void setSelected(int index);
+    // The selected items. Each is outlined; the handles show only when one item is selected.
+    void setSelection(const QList<int> &indices, int primary);
     // The empty space around the preview, in pixels, so its edges do not touch the surrounding panels.
     void setMargin(int pixels);
     // The guide grid: snapping while dragging, and lines when shown (editor only, never in the panel).
@@ -35,6 +37,8 @@ public:
 
 signals:
     void selectionChanged(int index);
+    void selectionToggled(int index);  // Ctrl or Shift click: add the item to the selection, or remove it
+    void groupPreview(const QList<int> &indices, const QList<QRectF> &rects);  // a drag of several: their new rectangles
     void editBegun();
     void rectPreview(int index, QRectF rect);  // during a drag: the item's new rectangle
     void editEnded(const QString &label);      // the drag is over: one undo step
@@ -63,11 +67,18 @@ private:
     QPixmap m_checker;      // the tile behind a transparent canvas
     QPixmap m_frameScaled;  // the frame at the size it is shown: scaled once, not on every paint
     int m_selected = -1;
+    QList<int> m_selection;  // every selected item (m_selected is the one the handles belong to when alone)
+    bool isSelected(int index) const { return m_selection.contains(index); }
     double m_scale = 1.0;
     int m_margin = 20;
     QPointF m_offset;     // widget position of the canvas's top-left corner
 
     bool m_dragging = false;
+    bool m_groupDrag = false;     // dragging several selected items together
+    QList<int> m_groupIndices;    // their indices, and their rectangles when the drag began
+    QList<QRectF> m_groupStart;
+    bool m_pendingGroup = false;  // the pending preview is a group (not one rectangle)
+    QList<QRectF> m_pendingGroupRects;
     QTimer m_previewTimer;  // drag updates are sent at most every 16 ms
     bool m_hasPending = false;
     int m_pendingIndex = -1;
