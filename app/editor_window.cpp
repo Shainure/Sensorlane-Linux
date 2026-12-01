@@ -3,6 +3,10 @@
 
 #include "align.h"
 #include "align_icons.h"
+#include "flow_layout.h"
+
+#include <QAction>
+#include <QFrame>
 
 #include <QActionGroup>
 
@@ -111,6 +115,31 @@ protected:
         onDrop(key, isGroup, target, where);
     }
 };
+
+}  // namespace
+
+namespace {
+
+// A bar button for an action: the action's icon (or its text, as TextOnly), tip and state.
+QToolButton *barButton(QAction *action, Qt::ToolButtonStyle style = Qt::ToolButtonIconOnly)
+{
+    auto *button = new QToolButton;
+    button->setDefaultAction(action);
+    button->setToolButtonStyle(style);
+    button->setIconSize(QSize(20, 20));
+    button->setAutoRaise(true);  // flat, like the buttons of a toolbar
+    return button;
+}
+
+// A thin rule between groups of buttons.
+QFrame *barRule()
+{
+    auto *rule = new QFrame;
+    rule->setFrameShape(QFrame::VLine);
+    rule->setFrameShadow(QFrame::Sunken);
+    rule->setFixedHeight(22);
+    return rule;
+}
 
 }  // namespace
 
@@ -246,8 +275,15 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     m_splitter = new QSplitter;
     m_splitter->addWidget(left);
     // The canvas, with the grid bar above it: step, show grid, offset, and the arrow pad.
-    auto *gridBar = new QToolBar(tr("Grid"));
-    gridBar->setMovable(false);
+    // The bars are rows of buttons that wrap onto another row when the canvas is narrow: no button hides behind a menu.
+    auto *canvasHolder = new QWidget;
+    auto *canvasColumn = new QVBoxLayout(canvasHolder);
+    canvasColumn->setContentsMargins(0, 0, 0, 0);
+    canvasColumn->setSpacing(0);
+
+    // The grid bar: step, show grid, the offset, and the arrow pad.
+    auto *gridBar = new QWidget;
+    auto *grid = new FlowLayout(gridBar, 4);
     m_stepBox = new QComboBox;
     m_stepBox->setEditable(true);
     for (int preset : {1, 5, 10, 20})
@@ -279,17 +315,18 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     };
     connect(m_stepBox, &QComboBox::activated, this, applyStep);
     connect(m_stepBox->lineEdit(), &QLineEdit::editingFinished, this, applyStep);
-    gridBar->addWidget(new QLabel(tr("Step")));
-    gridBar->addWidget(m_stepBox);
-    gridBar->addWidget(stepNext);
-    gridBar->addSeparator();
-    m_showGridAction = gridBar->addAction(tr("Show grid"));
+    grid->addWidget(new QLabel(tr("Step")));
+    grid->addWidget(m_stepBox);
+    grid->addWidget(stepNext);
+    grid->addWidget(barRule());
+    m_showGridAction = new QAction(tr("Show grid"), this);
     m_showGridAction->setCheckable(true);
     m_showGridAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+G")));
     m_showGridAction->setToolTip(tr("Show the grid over the canvas (not in the panel)."));
     connect(m_showGridAction, &QAction::toggled, this, [this](bool on) { toggleShowGrid(on); });
-    gridBar->addSeparator();
-    gridBar->addWidget(new QLabel(tr("Offset")));
+    grid->addWidget(barButton(m_showGridAction, Qt::ToolButtonTextOnly));
+    grid->addWidget(barRule());
+    grid->addWidget(new QLabel(tr("Offset")));
     m_gridOffsetX = new QSpinBox;
     m_gridOffsetX->setRange(-16384, 16384);
     m_gridOffsetX->setSuffix(tr(" px"));
@@ -300,12 +337,21 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     m_gridOffsetY->setToolTip(tr("Where the grid lines start, vertically. Moving the offset moves nothing."));
     connect(m_gridOffsetX, &QSpinBox::valueChanged, this, [this] { setGridOffset(m_gridOffsetX->value(), m_gridOffsetY->value()); });
     connect(m_gridOffsetY, &QSpinBox::valueChanged, this, [this] { setGridOffset(m_gridOffsetX->value(), m_gridOffsetY->value()); });
-    gridBar->addWidget(m_gridOffsetX);
-    gridBar->addWidget(m_gridOffsetY);
-    auto *align = gridBar->addAction(tr("Align to selection"));
-    align->setToolTip(tr("Puts the grid lines through the selected item's top-left corner. The item does not move."));
-    connect(align, &QAction::triggered, this, [this] { alignGridToSelection(); });
-    gridBar->addSeparator();
+    grid->addWidget(m_gridOffsetX);
+    grid->addWidget(m_gridOffsetY);
+    // Back to the grid's origin, 0 and 0 (the grid moves; no item does).
+    auto *offsetReset = new QToolButton;
+    offsetReset->setIcon(QIcon::fromTheme(QStringLiteral("edit-undo"), QIcon::fromTheme(QStringLiteral("document-revert"))));
+    if (offsetReset->icon().isNull())
+        offsetReset->setText(QString::fromUtf8("\u21BA"));  // no icon theme: a symbol instead
+    offsetReset->setToolTip(tr("Reset the grid offset to 0, 0"));
+    connect(offsetReset, &QToolButton::clicked, this, [this] { setGridOffset(0, 0); });
+    grid->addWidget(offsetReset);
+    auto *alignToSelection = new QAction(tr("Align to selection"), this);
+    alignToSelection->setToolTip(tr("Puts the grid lines through the selected item's top-left corner. The item does not move."));
+    connect(alignToSelection, &QAction::triggered, this, [this] { alignGridToSelection(); });
+    grid->addWidget(barButton(alignToSelection, Qt::ToolButtonTextOnly));
+    grid->addWidget(barRule());
     struct Arrow { const char *symbol; int dx, dy; const char *tip; };
     const Arrow arrows[] = {{"\u2190", -1, 0, "Move left (Shift: ten steps)"}, {"\u2191", 0, -1, "Move up (Shift: ten steps)"},
                             {"\u2193", 0, 1, "Move down (Shift: ten steps)"}, {"\u2192", 1, 0, "Move right (Shift: ten steps)"}};
@@ -315,18 +361,13 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
         button->setToolTip(tr(a.tip));
         button->setAutoRepeat(true);
         connect(button, &QToolButton::clicked, this, [this, a] { nudgeSelected(a.dx, a.dy, 1); });
-        gridBar->addWidget(button);
+        grid->addWidget(button);
     }
-    auto *canvasHolder = new QWidget;
-    auto *canvasColumn = new QVBoxLayout(canvasHolder);
-    canvasColumn->setContentsMargins(0, 0, 0, 0);
-    canvasColumn->setSpacing(0);
     canvasColumn->addWidget(gridBar);
 
-    // The align bar: align and distribute the selection, and choose what it aligns to.
-    auto *alignBar = new QToolBar(tr("Align"));
-    alignBar->setMovable(false);
-    alignBar->setIconSize(QSize(20, 20));
+    // The align bar: align, distribute and size the selection, and choose what it aligns to.
+    auto *alignBar = new QWidget;
+    auto *align = new FlowLayout(alignBar, 4);
     struct EdgeButton { AlignIcon icon; AlignEdge edge; const char *tip; };
     const EdgeButton edges[] = {
         {AlignIcon::Left, AlignEdge::Left, "Align left edges"},
@@ -337,23 +378,38 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
         {AlignIcon::Bottom, AlignEdge::Bottom, "Align bottom edges"},
     };
     for (const EdgeButton &b : edges) {
-        QAction *action = alignBar->addAction(alignIcon(b.icon), tr(b.tip));
+        QAction *action = new QAction(alignIcon(b.icon), tr(b.tip), this);
         action->setToolTip(tr(b.tip));
         connect(action, &QAction::triggered, this, [this, edge = b.edge] { alignSelected(edge); });
         m_alignActions.append(action);
+        align->addWidget(barButton(action));
     }
-    alignBar->addSeparator();
+    align->addWidget(barRule());
     const struct { AlignIcon icon; bool horizontal; const char *tip; } distributes[] = {
         {AlignIcon::DistributeH, true, "Distribute horizontally: equal gaps between three or more items"},
         {AlignIcon::DistributeV, false, "Distribute vertically: equal gaps between three or more items"},
     };
     for (const auto &d : distributes) {
-        QAction *action = alignBar->addAction(alignIcon(d.icon), tr(d.tip));
+        QAction *action = new QAction(alignIcon(d.icon), tr(d.tip), this);
         action->setToolTip(tr(d.tip));
         connect(action, &QAction::triggered, this, [this, horizontal = d.horizontal] { distributeSelected(horizontal); });
         m_distributeActions.append(action);
+        align->addWidget(barButton(action));
     }
-    alignBar->addSeparator();
+    align->addWidget(barRule());
+    const struct { AlignIcon icon; bool width; bool height; const char *tip; } sizes[] = {
+        {AlignIcon::SameWidth, true, false, "Same width as the key item"},
+        {AlignIcon::SameHeight, false, true, "Same height as the key item"},
+        {AlignIcon::SameSize, true, true, "Same width and height as the key item"},
+    };
+    for (const auto &z : sizes) {
+        QAction *action = new QAction(alignIcon(z.icon), tr(z.tip), this);
+        action->setToolTip(tr(z.tip));
+        connect(action, &QAction::triggered, this, [this, width = z.width, height = z.height] { matchSizeToKey(width, height); });
+        m_sizeActions.append(action);
+        align->addWidget(barButton(action));
+    }
+    align->addWidget(barRule());
     auto *references = new QActionGroup(this);
     references->setExclusive(true);
     const struct { AlignIcon icon; AlignReference reference; const char *tip; } refs[] = {
@@ -362,12 +418,13 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
         {AlignIcon::RefCanvas, AlignReference::Canvas, "Align to the canvas (also with one item selected)"},
     };
     for (const auto &r : refs) {
-        QAction *action = alignBar->addAction(alignIcon(r.icon), tr(r.tip));
+        QAction *action = new QAction(alignIcon(r.icon), tr(r.tip), this);
         action->setToolTip(tr(r.tip));
         action->setCheckable(true);
         action->setActionGroup(references);
         connect(action, &QAction::triggered, this, [this, reference = r.reference] { setAlignReference(reference); });
         m_referenceActions.append(action);
+        align->addWidget(barButton(action));
     }
     canvasColumn->addWidget(alignBar);
     canvasColumn->addWidget(m_canvas, 1);
@@ -518,6 +575,7 @@ EditorWindow::EditorWindow(AppController &app, const QString &path, QWidget *par
     });
     connect(m_inspector, &Inspector::pickSensorRequested, this, [this] { pickSensor(); });
     connect(m_inspector, &Inspector::pickEntityRequested, this, [this] { pickEntity(); });
+    connect(m_inspector, &Inspector::fitValueRequested, this, [this] { fitSelectedToValue(); });
 
     // The canvas shows the frames of the app's one feed.
     // Each sensor tick redraws the draft (the panel keeps the saved profile).
@@ -908,6 +966,7 @@ void EditorWindow::onChanged()
         }
         views.append(view);
     }
+    m_inspector->setEffectiveDefaults(effectiveDefaults(m_doc.profile().defaults, m_app.computerDefaults()));
     m_inspector->setItems(views, others);
     // Selecting an item shows its properties; clearing the selection shows the canvas. Between those, the tab is the user's.
     const bool anySelected = !m_selectedIds.isEmpty();
@@ -1193,9 +1252,36 @@ QString EditorWindow::keyId() const
     return m_selectedIds.contains(m_anchorId) ? m_anchorId : m_selectedIds.value(0);
 }
 
+void EditorWindow::matchSizeToKey(bool width, bool height)
+{
+    // The other selected items take the key item's size (the one the selection started with).
+    const QString key = keyId();
+    QRectF size;
+    bool found = false;
+    for (const Item &item : m_doc.profile().items) {
+        if (item.id == key) {
+            size = item.rect;
+            found = true;
+        }
+    }
+    if (!found)
+        return;
+    const QString label = width && height ? tr("Same size") : width ? tr("Same width") : tr("Same height");
+    applyToSelected([key, size, width, height](Item &i) {
+        if (i.id == key)
+            return;
+        if (width)
+            i.rect.setWidth(size.width());
+        if (height)
+            i.rect.setHeight(size.height());
+    }, label);
+}
+
 void EditorWindow::updateAlignBar()
 {
     const int count = m_selectedIds.size();
+    for (QAction *action : std::as_const(m_sizeActions))
+        action->setEnabled(count >= 2);
     const bool canvasReference = m_alignReference == AlignReference::Canvas;
     for (QAction *action : std::as_const(m_alignActions))
         action->setEnabled(count >= 2 || (canvasReference && count >= 1));
@@ -1250,6 +1336,20 @@ void EditorWindow::alignSelected(AlignEdge edge)
             return;
         i.rect = alignRect(i.rect, edge, target);
     }, label);
+}
+
+void EditorWindow::fitSelectedToValue()
+{
+    // Each selected text item gets the width of the text it shows now, as the canvas draws it.
+    QHash<QString, double> widths;
+    for (const Item &item : m_doc.profile().items) {
+        if (m_selectedIds.contains(item.id))
+            widths.insert(item.id, fitValueWidth(item, formatValue(item, m_feed.hub())));
+    }
+    applyToSelected([widths](Item &i) {
+        if (widths.contains(i.id))
+            i.rect.setWidth(widths.value(i.id));
+    }, tr("Fit to value"));
 }
 
 void EditorWindow::distributeSelected(bool horizontal)

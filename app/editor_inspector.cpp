@@ -27,6 +27,8 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
+#include "defaults.h"
+
 #include <cmath>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -370,7 +372,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_name = new QLineEdit;
     m_x = spin(-16384, 16384, 0, 1);
     m_y = spin(-16384, 16384, 0, 1);
-    m_w = spin(0, 16384, 0, 1);
+    m_w = spin(0, 16384, 0, 1);  // shows the item's size as it is; a size the user types is raised to the minimum
     m_h = spin(0, 16384, 0, 1);
     m_visible = new QCheckBox(tr("On"));
 
@@ -404,7 +406,9 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_unitReset->setToolTip(tr("Restore the sensor's unit"));
     m_unitReset->setFixedWidth(m_unitReset->sizeHint().height() + 4);
     m_fit = new QPushButton(tr("Fit to text"));
-    m_fit->setToolTip(tr("Set the width to the text as it is now"));
+    m_fit->setToolTip(tr("Set the width to fit the widest value the item usually shows: three digits, its decimals, its unit."));
+    m_fitValue = new QPushButton(tr("Fit to value"));
+    m_fitValue->setToolTip(tr("Set the width to the text the item shows now. Text wider than its box is still drawn in full."));
 
     m_color = colorButton(tr("Text color"));
     m_fill = colorButton(tr("Fill color"));
@@ -457,18 +461,27 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     m_opacity->setSuffix(tr(" %"));
     m_opacityReset = restoreButton(tr("Restore 100 %"));
 
+    // A restore button beside a control: the property goes back to its default (see resetProperty).
+    auto resettable = [this](QWidget *control, const char *property) {
+        QPushButton *button = restoreButton(tr("Restore the default"));
+        const QString name = QString::fromLatin1(property);
+        connect(button, &QPushButton::clicked, this, [this, name] { resetProperty(name); });
+        return withRestore(control, button, tr("Restore the default"));
+    };
+
     // The panel, group by group. Every control has a label above it, and some a hint below.
     addHeading(tr("Item"), Any);
     addPart(editorField(tr("Type"), m_kind, nullptr, tr("Changing the type keeps the position, size and id.")), Any | SingleOnly);
     addPart(editorField(tr("Id"), m_id, nullptr, tr("Used in saved files. Letters, digits, dot, _ and -.")), Any | SingleOnly);
     addPart(editorField(tr("Name"), m_name, nullptr, tr("A name for the list. Not drawn.")), Any | SingleOnly);
-    addPart(editorField(tr("Shown"), m_visible), Any);
+    addPart(editorField(tr("Shown"), resettable(m_visible, "visible")), Any);
 
     addHeading(tr("Position and size"), Any);
     addPart(editorRow({editorField(tr("X (px)"), m_x, nullptr, tr("From the canvas's left edge.")),
                        editorField(tr("Y (px)"), m_y, nullptr, tr("From the canvas's top edge."))}), Any);
     addPart(editorRow({editorField(tr("Width (px)"), m_w), editorField(tr("Height (px)"), m_h)}), Any);
-    addPart(editorField(tr("Width"), m_fit, nullptr, tr("A text item's width is its text, so it need not be wide.")), Text);
+    addPart(editorField(tr("Width"), editorRow({m_fit, m_fitValue}), nullptr,
+                        tr("Width matters for alignment only: text wider than its box is still drawn in full.")), Text);
 
     QWidget *keyControl = new QWidget;
     auto *keyLayout = new QHBoxLayout(keyControl);
@@ -482,25 +495,25 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     setMutedText(m_keyName);
     addPart(editorField(tr("Sensor"), keyControl, nullptr, tr("The reading this item shows. Pick one with the magnifier.")), Sensor);
     addPart(m_keyName, Sensor | SingleOnly);
-    addPart(editorField(tr("Value to show"), m_stat,
+    addPart(editorField(tr("Value to show"), resettable(m_stat, "stat"),
                         nullptr, tr("now: the reading now. min, max, avg: since the editor was opened.")), Sensor);
 
     addHeading(tr("Text"), Text);
-    addPart(editorField(tr("Text pattern"), m_text, nullptr,
+    addPart(editorField(tr("Text pattern"), resettable(m_text, "text"), nullptr,
                         tr("{value} is the number or text, {unit} is the unit. Example: CPU {value}{unit}")), Text);
-    addPart(editorRow({editorField(tr("Font"), m_font), editorField(tr("Size (px)"), m_fontSize)}), Labelled);
-    addPart(editorField(tr("Bold"), m_bold), Labelled);
-    addPart(editorField(tr("Alignment"), m_align, nullptr, tr("Text is aligned in its width. A button always centers its label.")), Text);
-    addPart(editorField(tr("Text color"), m_color), Text | Button);
+    addPart(editorRow({editorField(tr("Font"), resettable(m_font, "fontFamily")), editorField(tr("Size (px)"), resettable(m_fontSize, "fontSize"))}), Labelled);
+    addPart(editorField(tr("Bold"), resettable(m_bold, "bold")), Labelled);
+    addPart(editorField(tr("Alignment"), resettable(m_align, "align"), nullptr, tr("Text is aligned in its width. A button always centers its label.")), Text);
+    addPart(editorField(tr("Text color"), resettable(m_color, "color")), Text | Button);
 
     addHeading(tr("Shadow"), Text);
-    addPart(editorField(tr("Shadow"), m_shadow, nullptr,
+    addPart(editorField(tr("Shadow"), resettable(m_shadow, "shadow"), nullptr,
                         tr("A copy of the text in another color, drawn under it and moved by the offsets.")), Text);
-    addPart(editorRow({editorField(tr("Offset X (px)"), m_shadowX), editorField(tr("Offset Y (px)"), m_shadowY)}), Text);
-    addPart(editorField(tr("Shadow color"), m_shadowColor), Text);
+    addPart(editorRow({editorField(tr("Offset X (px)"), resettable(m_shadowX, "shadowX")), editorField(tr("Offset Y (px)"), resettable(m_shadowY, "shadowY"))}), Text);
+    addPart(editorField(tr("Shadow color"), resettable(m_shadowColor, "shadowColor")), Text);
 
     addHeading(tr("Value"), Text);
-    addPart(editorField(tr("Decimal places"), m_decimals, nullptr, tr("0 shows 2 for 2.8.")), Text);
+    addPart(editorField(tr("Decimal places"), resettable(m_decimals, "decimals"), nullptr, tr("0 shows 2 for 2.8.")), Text);
     auto *unitBox = new QWidget;
     auto *unitRow = new QHBoxLayout(unitBox);
     unitRow->setContentsMargins(0, 0, 0, 0);
@@ -508,27 +521,27 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     unitRow->addWidget(m_unitReset);
     unitRow->addStretch(1);
     addPart(editorField(tr("Unit"), unitBox, nullptr, tr("The sensor's unit, shown here. Change it freely; the reset button brings the sensor's back.")), Text);
-    addPart(editorField(tr("Show unit"), m_showUnit), Text);
+    addPart(editorField(tr("Show unit"), resettable(m_showUnit, "showUnit")), Text);
 
     addHeading(tr("Scale"), Range);
 
-    addPart(editorRow({editorField(tr("Minimum value"), m_min), editorField(tr("Maximum value"), m_max)}), Range);
+    addPart(editorRow({editorField(tr("Minimum value"), resettable(m_min, "min")), editorField(tr("Maximum value"), resettable(m_max, "max"))}), Range);
 
     addHeading(tr("Colors"), Rect | Bar | Gauge | Graph);
-    addPart(editorField(tr("Fill color"), m_fill, nullptr, tr("The bar, arc or line.")), Rect | Bar | Gauge | Graph | Button);
-    addPart(editorField(tr("Track"), m_track, nullptr, tr("The empty part of a bar or arc. Off means transparent.")), Bar | Gauge);
-    addPart(editorField(tr("Track color"), m_background), Bar | Gauge);
+    addPart(editorField(tr("Fill color"), resettable(m_fill, "fill"), nullptr, tr("The bar, arc or line.")), Rect | Bar | Gauge | Graph | Button);
+    addPart(editorField(tr("Track"), resettable(m_track, "background"), nullptr, tr("The empty part of a bar or arc. Off means transparent.")), Bar | Gauge);
+    addPart(editorField(tr("Track color"), resettable(m_background, "background")), Bar | Gauge);
 
     addHeading(tr("Shape"), Rect | Bar);
-    addPart(editorField(tr("Corner radius (px)"), m_radius), Rect | Bar | Button);
-    addPart(editorField(tr("Border"), m_hasBorder), Rect | Bar | Button);
-    addPart(editorRow({editorField(tr("Border color"), m_border), editorField(tr("Border width (px)"), m_borderWidth)}), Rect | Bar | Button);
-    addPart(editorField(tr("Vertical"), m_vertical, nullptr, tr("The bar fills from the bottom up.")), Bar);
+    addPart(editorField(tr("Corner radius (px)"), resettable(m_radius, "radius")), Rect | Bar | Button);
+    addPart(editorField(tr("Border"), resettable(m_hasBorder, "borderOn")), Rect | Bar | Button);
+    addPart(editorRow({editorField(tr("Border color"), resettable(m_border, "border")), editorField(tr("Border width (px)"), resettable(m_borderWidth, "borderWidth"))}), Rect | Bar | Button);
+    addPart(editorField(tr("Vertical"), resettable(m_vertical, "vertical"), nullptr, tr("The bar fills from the bottom up.")), Bar);
 
     addHeading(tr("Arc"), Gauge);
-    addPart(editorRow({editorField(tr("Start (degrees)"), m_startAngle, nullptr, tr("0 is at 3 o'clock.")),
-                       editorField(tr("Length (degrees)"), m_sweep)}), Gauge);
-    addPart(editorField(tr("Thickness (px)"), m_thickness), Gauge);
+    addPart(editorRow({editorField(tr("Start (degrees)"), resettable(m_startAngle, "startAngle"), nullptr, tr("0 is at 3 o'clock.")),
+                       editorField(tr("Length (degrees)"), resettable(m_sweep, "sweep"))}), Gauge);
+    addPart(editorField(tr("Thickness (px)"), resettable(m_thickness, "thickness")), Gauge);
 
     QWidget *entityControl = new QWidget;
     auto *entityLayout = new QHBoxLayout(entityControl);
@@ -540,10 +553,10 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     addPart(editorField(tr("Entity"), entityControl, nullptr, tr("The Home Assistant entity the button controls.")), Button);
     addPart(editorField(tr("Service"), m_haService, nullptr,
                         tr("What to do, as domain.service: light.toggle, light.turn_on, switch.turn_off, script.turn_on.")), Button);
-    addPart(editorField(tr("Ask before running"), m_confirm, nullptr, tr("Shows a question before the action runs.")), Button);
+    addPart(editorField(tr("Ask before running"), resettable(m_confirm, "confirm"), nullptr, tr("Shows a question before the action runs.")), Button);
 
     addHeading(tr("Graph"), Graph);
-    addPart(editorField(tr("Area"), m_area), Graph);
+    addPart(editorField(tr("Area"), resettable(m_area, "area")), Graph);
 
     QWidget *pictureControl = new QWidget;
     auto *pictureLayout = new QHBoxLayout(pictureControl);
@@ -554,7 +567,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     pictureLayout->addWidget(m_imageClear);
     addHeading(tr("Picture"), Image);
     addPart(editorField(tr("File"), pictureControl, nullptr, tr("A decorative picture. It shows no sensor.")), Image);
-    addPart(editorField(tr("Fit"), m_imageFit, nullptr,
+    addPart(editorField(tr("Fit"), resettable(m_imageFit, "imageFit"), nullptr,
                         tr("contain: the whole picture, centred. cover: fills the item, cut at its edges. stretch: fills, distorted.")), Image);
     addPart(editorField(tr("Opacity"), withRestore(m_opacity, m_opacityReset, tr("Restore 100 %")), nullptr,
                         tr("0 % is invisible, 100 % is solid.")), Image);
@@ -586,7 +599,9 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
     for (MixedDoubleSpin *s : {m_x, m_y, m_w, m_h}) {
         connect(s, &MixedDoubleSpin::committed, this, [this, s] {
             if (m_loading) return;
-            const double v = s->value();
+            // A typed size below the minimum is raised to it (an item keeps a size it can be seen at).
+            const bool sized = s == m_w || s == m_h;
+            const double v = sized ? std::max(MinItemSize, s->value()) : s->value();
             const bool moves = s == m_x || s == m_y;
             const bool horizontal = s == m_x || s == m_w;
             change(moves ? tr("Move") : tr("Resize"), [horizontal, moves, v](Item &i) {
@@ -672,6 +687,7 @@ Inspector::Inspector(QWidget *parent) : QWidget(parent)
         change(tr("Unit"), [](Item &i) { i.unit.clear(); });
         setTextIfChanged(m_unit, m_defaultUnit);
     });
+    connect(m_fitValue, &QPushButton::clicked, this, [this] { emit fitValueRequested(); });
     connect(m_fit, &QPushButton::clicked, this, [this] {
         // Each item is fitted to its own text, font and unit (the selected items may differ).
         change(tr("Fit width"), [defaults = m_defaultUnits, fallback = m_defaultUnit](Item &i) {
@@ -839,6 +855,34 @@ void Inspector::showPartsFor(unsigned kinds, bool many)
     }
 }
 
+
+void Inspector::setEffectiveDefaults(const Defaults &defaults)
+{
+    m_effective = defaults;
+}
+
+void Inspector::resetProperty(const QString &property)
+{
+    if (m_loading)
+        return;
+    change(tr("Restore default"), [property, effective = m_effective](Item &i) {
+        // A per-kind default (the Defaults tab's) when there is one; else the value a new item of this kind gets.
+        const QString key = defaultKey(i.kind, property);
+        if (defaultPropertiesOf(i.kind).contains(property) && effective.values.contains(key)) {
+            setItemPropertyValue(i, property, effective.values.value(key));
+            return;
+        }
+        Item fresh;
+        fresh.kind = i.kind;
+        if (property == QLatin1String("text"))          i.text = fresh.text;
+        else if (property == QLatin1String("unit"))     i.unit = fresh.unit;
+        else if (property == QLatin1String("stat"))     i.binding.stat = fresh.binding.stat;
+        else if (property == QLatin1String("visible"))  i.visible = fresh.visible;
+        else if (property == QLatin1String("opacity"))  i.opacity = fresh.opacity;
+        else if (property == QLatin1String("imageFit")) i.imageFit = fresh.imageFit;
+        else setItemPropertyValue(i, property, itemPropertyValue(fresh, property));
+    });
+}
 
 void Inspector::setStep(int step)
 {

@@ -312,7 +312,7 @@ void EditorCanvas::mouseMoveEvent(QMouseEvent *event)
         // The anchor item snaps to the grid, and the others move by the same amount.
         QRectF anchor = m_startRect.translated(delta);
         if (!(event->modifiers() & Qt::ControlModifier))
-            anchor = snapRect(anchor, Handle::Move, m_grid, 2);
+            anchor = snapRect(anchor, Handle::Move, m_grid, MinItemSize);
         anchor.moveTopLeft(QPointF(std::round(anchor.left()), std::round(anchor.top())));  // a move keeps the size exactly
         const QPointF shift = anchor.topLeft() - m_startRect.topLeft();
         m_pendingGroupRects.clear();
@@ -324,10 +324,10 @@ void EditorCanvas::mouseMoveEvent(QMouseEvent *event)
             m_previewTimer.start();
         return;
     }
-    QRectF next = resizedRect(m_startRect, m_handle, delta, 2);
+    QRectF next = resizedRect(m_startRect, m_handle, delta, MinItemSize);
     // On the guide grid, unless Ctrl is held: the grid only helps placement, it never moves anything by itself.
     if (!(event->modifiers() & Qt::ControlModifier))
-        next = snapRect(next, m_handle, m_grid, 2);
+        next = snapRect(next, m_handle, m_grid, MinItemSize);
     // Whole canvas pixels.
     if (m_handle == Handle::Move) {
         // A move keeps the size: only the position is rounded (rounding both edges would change a fractional size).

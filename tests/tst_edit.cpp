@@ -26,6 +26,7 @@ private slots:
     void resizeStopsAtMinimumSize();
     void uniqueIds();
     void alignAndDistribute();
+    void fitToValueFollowsTheShownText();
 };
 
 void EditTests::topmostItemIsHit()
@@ -83,6 +84,18 @@ void EditTests::resizeStopsAtMinimumSize()
     const QRectF left = resizedRect(r, Handle::Left, QPointF(500, 0), 10);
     QCOMPARE(left.right(), r.right());
     QCOMPARE(left.width(), 10.0);
+}
+
+void EditTests::fitToValueFollowsTheShownText()
+{
+    Item item;
+    item.fontFamily = QStringLiteral("Noto Sans");
+    item.fontSize = 20;
+    const double two = fitValueWidth(item, QStringLiteral("2%"));
+    const double hundred = fitValueWidth(item, QStringLiteral("100%"));
+    QVERIFY(two < hundred);                    // a short value gets a narrower box
+    QVERIFY(two < fitTextWidth(item, QStringLiteral("%")));  // and is narrower than the three-digit fit
+    QVERIFY(fitValueWidth(item, QString()) < two);
 }
 
 void EditTests::alignAndDistribute()

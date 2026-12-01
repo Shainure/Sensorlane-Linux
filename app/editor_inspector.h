@@ -98,9 +98,12 @@ public:
     void setPlaceholder(const QString &text);
     // The single step of the position fields follows the grid's step (typed values are not snapped).
     void setStep(int step);
+    // The defaults a restore button goes back to: the profile's, else the computer's, else the built-in ones.
+    void setEffectiveDefaults(const Defaults &defaults);
 
 signals:
     void edit(Inspector::Change change, const QString &label, const QString &mergeKey);
+    void fitValueRequested();  // "Fit to value": the window measures what each item shows now
     void pickSensorRequested();
     void pickEntityRequested();  // a button's entity, picked from the Home Assistant entities
 
@@ -115,6 +118,8 @@ private:
     void pickColor(QPushButton *button, const QString &label, std::function<void(Item &, const QColor &)> apply, bool withAlpha = true);
     void change(const QString &label, Change c, const QString &mergeKey = QString());
     void showPartsFor(unsigned kinds, bool many);
+    void resetProperty(const QString &property);  // a restore button: the property back to its default, on each item
+    Defaults m_effective;
 
     QVBoxLayout *m_layout;
     bool m_lastWasHeading = false;
@@ -143,6 +148,7 @@ private:
     QMap<QString, QString> m_defaultUnits;  // each selected item's sensor unit, by id: the Unit field is per item
     QPushButton *m_unitReset = nullptr;
     QPushButton *m_fit = nullptr;
+    QPushButton *m_fitValue = nullptr;
     QCheckBox *m_shadow;
     MixedDoubleSpin *m_shadowX, *m_shadowY;
     QPushButton *m_shadowColor;

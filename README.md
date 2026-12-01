@@ -92,7 +92,7 @@ Select several items (Ctrl or Shift click) to edit what they share. The Item tab
 
 ### Aligning
 
-The bar above the canvas has icon buttons to align the selection: left, horizontal centre, right, top, vertical middle, bottom. Two or more items are needed; with the canvas as the reference, one item is enough. Distribute spaces three or more items with equal gaps. The reference (three icons at the end of the bar) is the outer edges of the selection, the key item (the one the selection started with, outlined solid on the canvas), or the canvas. Each action is one undo step. Sizes never change, and positions are whole pixels.
+The bar above the canvas has icon buttons to align the selection: left, horizontal centre, right, top, vertical middle, bottom. Two or more items are needed; with the canvas as the reference, one item is enough. Distribute spaces three or more items with equal gaps. The reference (three icons at the end of the bar) is the outer edges of the selection, the key item (the one the selection started with, outlined solid on the canvas), or the canvas. Each action is one undo step. Positions are whole pixels. Same width, Same height and Same size copy the key item's size to the other selected items. Fit to value sets the width to the text an item shows now (Fit to text uses the widest value it usually shows). Each field in the Item tab has a restore button that puts its value back to the default.
 
 ### Grid and steps
 

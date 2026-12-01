@@ -57,6 +57,25 @@ void drawDistribute(QPainter &p, bool horizontal, const QColor &ink)
     }
 }
 
+void drawSame(QPainter &p, AlignIcon icon, const QColor &ink)
+{
+    p.setPen(Qt::NoPen);
+    p.setBrush(ink);
+    if (icon == AlignIcon::SameWidth) {
+        // Two boxes with the same width, one above the other.
+        p.drawRect(QRect(3, 4, 18, 6));
+        p.drawRect(QRect(3, 14, 18, 4));
+    } else if (icon == AlignIcon::SameHeight) {
+        // Two boxes with the same height, side by side.
+        p.drawRect(QRect(3, 4, 6, 16));
+        p.drawRect(QRect(13, 4, 8, 16));
+    } else {
+        // Two squares of the same size.
+        p.drawRect(QRect(3, 3, 9, 9));
+        p.drawRect(QRect(12, 12, 9, 9));
+    }
+}
+
 void drawReference(QPainter &p, AlignIcon icon, const QColor &ink)
 {
     if (icon == AlignIcon::RefSelection) {
@@ -115,6 +134,11 @@ QIcon alignIcon(AlignIcon icon)
     case AlignIcon::RefKey:
     case AlignIcon::RefCanvas:
         drawReference(p, icon, ink);
+        break;
+    case AlignIcon::SameWidth:
+    case AlignIcon::SameHeight:
+    case AlignIcon::SameSize:
+        drawSame(p, icon, ink);
         break;
     }
     p.end();

@@ -83,11 +83,14 @@ private:
     // selection, the key item (the one the selection started with), or the canvas.
     void alignSelected(AlignEdge edge);
     void distributeSelected(bool horizontal);
+    void fitSelectedToValue();
+    void matchSizeToKey(bool width, bool height);
     void setAlignReference(AlignReference reference);
     void updateAlignBar();
     QString keyId() const;  // the key item: the one the selection started with, else the first selected
     QList<QAction *> m_alignActions;        // two or more selected (one, against the canvas)
     QList<QAction *> m_distributeActions;   // three or more selected
+    QList<QAction *> m_sizeActions;         // two or more selected: the key item's width, height or both
     QList<QAction *> m_referenceActions;    // selection, key item, canvas
     AlignReference m_alignReference = AlignReference::Selection;
     QString m_anchorId;  // the item the selection started with

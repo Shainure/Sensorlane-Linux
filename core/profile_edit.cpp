@@ -140,15 +140,29 @@ QRectF resizedRect(const QRectF &start, Handle handle, const QPointF &delta, dou
     return QRectF(QPointF(left, top), QPointF(right, bottom));
 }
 
-double fitTextWidth(const Item &item, const QString &unit)
+double fitValueWidth(const Item &item, const QString &shownText)
 {
-    QString sample = item.text;
-    sample.replace(QStringLiteral("{value}"), QStringLiteral("000.0"));
-    sample.replace(QStringLiteral("{unit}"), unit);
     QFont font(item.fontFamily);
     font.setPixelSize(std::max(1, static_cast<int>(std::round(item.fontSize))));
     font.setBold(item.bold);
-    return std::ceil(QFontMetricsF(font).horizontalAdvance(sample)) + 4;
+    return std::max(MinItemSize, std::ceil(QFontMetricsF(font).horizontalAdvance(shownText)) + 4);
+}
+
+double fitTextWidth(const Item &item, const QString &unit)
+{
+    // The widest value the item usually shows: three whole digits (a percentage reaches 100), then the decimal
+    // places the item shows, then the unit. Not a fixed ".0": that made every item two characters too wide.
+    QString digits = QStringLiteral("000");
+    if (item.decimals > 0)
+        digits += QLatin1Char('.') + QString(item.decimals, QLatin1Char('0'));
+    QString sample = item.text;
+    sample.replace(QStringLiteral("{value}"), digits);
+    // "Show unit" off: the unit is not drawn, so it takes no room.
+    sample.replace(QStringLiteral("{unit}"), item.showUnit ? unit : QString());
+    QFont font(item.fontFamily);
+    font.setPixelSize(std::max(1, static_cast<int>(std::round(item.fontSize))));
+    font.setBold(item.bold);
+    return std::max(MinItemSize, std::ceil(QFontMetricsF(font).horizontalAdvance(sample)) + 4);
 }
 
 namespace {

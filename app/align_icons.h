@@ -8,6 +8,7 @@ enum class AlignIcon {
     Left, HCenter, Right, Top, VCenter, Bottom,
     DistributeH, DistributeV,
     RefSelection, RefKey, RefCanvas,
+    SameWidth, SameHeight, SameSize,
 };
 
 QIcon alignIcon(AlignIcon icon);

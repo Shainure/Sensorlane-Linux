@@ -18,9 +18,15 @@ QString uniqueItemId(const Profile &profile, const QString &base);
 // `font` is the family; the size and weight come from the item.
 double fitTextWidth(const Item &item, const QString &unit);
 
+// The width a text item needs for the text it shows now (its value, as read, with the unit): "Fit to value".
+double fitValueWidth(const Item &item, const QString &shownText);
+
 // A new item of a kind, placed at a point, with a sensible default size and colors.
 // `key` is the sensor it reads (may be empty for text and rect).
 Item newItem(ItemKind kind, const QString &key, const QPointF &at);
+
+// The smallest width or height an item can have: small enough to fit anything, big enough to stay visible.
+constexpr double MinItemSize = 10;
 
 enum class Handle { None, Move, Left, Right, Top, Bottom, TopLeft, TopRight, BottomLeft, BottomRight };
 
