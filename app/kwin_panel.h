@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QRect>
 #include <QString>
+#include <QTimer>
 
 class KWinPanel : public QObject
 {
@@ -38,7 +39,11 @@ public Q_SLOTS:
 
 private:
     void unload();
+    bool load(const Settings &settings);  // writes the script and loads it; false when KWin does not take it
 
+    Settings m_settings;        // the last settings given, for a retry
+    QTimer m_retry;             // KWin's scripting may not be up yet when the app starts at login
+    int m_attempts = 0;
     QString m_scriptName;
     QString m_scriptFile;
     QRect m_last;  // the last position reported, handed to the script on the next configure
